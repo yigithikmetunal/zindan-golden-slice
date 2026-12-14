@@ -1,0 +1,273 @@
+{
+  "schemaVersion": "1.0.0",
+  "scenarioId": "kul_gecesi_altin_kadeh",
+  "title": "Kül Gecesi — Altın Kadeh Hanı",
+  "startSceneId": "act1_spotlight",
+  "threatClock": {
+    "id": "clock_suspicion_raid",
+    "name": "Şüphe ve Baskın",
+    "totalSegments": 4,
+    "type": "THREAT",
+    "onCompleteEventId": "TRIGGER_TAVERN_RAID"
+  },
+  "scenes": [
+    {
+      "id": "act1_spotlight",
+      "actNumber": 1,
+      "sceneType": "Spotlight",
+      "speakerId": "npc_soren",
+      "speakerName": "Soren",
+      "speakerRole": "Yaralı Kaçak Büyücü Çırağı",
+      "title": "Perde 1 — Kül Gecesi ve İlk İpucu",
+      "atmosphere": "Dışarıda kül yağmuru camlara çarpıyor, Altın Kadeh Hanı'nın meşe kapısı demir sürgüyle kilitli. Şömine köşesinde titreyen büyücü çırağı Soren, kanlı avucunda yanmış kırmızı mühürlü bir parşömen sıkıyor.",
+      "dilemma": "Karanlık sokaktan yaklaşan ağır bot sesleri kapıya varmadan önce hangi kahraman öne çıkacak?",
+      "threatClockFloor": 0,
+      "enemyCounterTactic": "NONE",
+      "choices": [
+        {
+          "id": "act1_vex_inspect",
+          "label": "Vex yarayı inceler (Simya Analizi)",
+          "description": "Soren'in moraran omzundaki büyülü zehri teşhis edip ekibe +2 bilgi bonusu kazandır.",
+          "recommendedCharacterId": "vex",
+          "dc": 15,
+          "grantFlag": "clue_arcane_poison",
+          "grantPartyBonus": 2,
+          "nextSceneId": "act2_alaric_vote",
+          "failNextSceneId": "act2_alaric_vote",
+          "successLog": "Vex damarlardaki gümüş tozunu teşhis etti: bu sıradan bir hançer değil, Konsey avcılarının takip zehri! Ekip +2 bilgi avantajı kazandı.",
+          "failLog": "Zehir rünü parmak uçlarını yaktı; kan izi meşe zemine damladı ve dışarıdaki nöbetçiler tedirgin oldu."
+        },
+        {
+          "id": "act1_doran_watch",
+          "label": "Doran pencereyi süzer (Gözcü Keşfi)",
+          "description": "Kül fırtınasının ardındaki gölgeleri tarayıp sokaktaki pusuyu açığa çıkar (Doran +1 doğal avantaj).",
+          "recommendedCharacterId": "doran",
+          "dc": 15,
+          "isScoutOrLieCheck": true,
+          "grantFlag": "clue_four_guards_ambush",
+          "grantPartyBonus": 1,
+          "nextSceneId": "act2_alaric_vote",
+          "failNextSceneId": "act2_alaric_vote",
+          "successLog": "Doran fırtına parıltısında dört zırhlı muhafız ile çatıda bekleyen bir Büyü-Avcısını seçti! Ekip pusuyu önceden biliyor.",
+          "failLog": "Pencere kanadı gıcırdadı; sokaktaki meşalelerden biri doğrudan üst kata çevrildi."
+        },
+        {
+          "id": "act1_mira_decipher",
+          "label": "Mira parşömeni çözer (Rün Okuma)",
+          "description": "Yanmış kırmızı mührün altındaki şifreyi çözüp Büyücü Konseyi–Krallık gizli antlaşmasını ortaya çıkar.",
+          "recommendedCharacterId": "mira",
+          "dc": 15,
+          "grantFlag": "clue_council_kingdom_pact",
+          "grantPartyBonus": 1,
+          "nextSceneId": "act2_alaric_vote",
+          "failNextSceneId": "act2_alaric_vote",
+          "successLog": "Mira mührün altındaki damgayı söktü: Büyücü Konseyi ile Krallık ejderha haracını birlikte imzalamış! Yüzleşme kanıtı elde edildi.",
+          "failLog": "Kızıl mühür parlarken odadaki mumlar aniden söndü; koruyucu rün varlığınızı ele verdi."
+        }
+      ]
+    },
+    {
+      "id": "act2_alaric_vote",
+      "actNumber": 2,
+      "sceneType": "GroupVote",
+      "speakerId": "npc_alaric",
+      "speakerName": "Yüzbaşı Alaric",
+      "speakerRole": "Krallık Muhafız Yüzbaşısı",
+      "title": "Perde 2 — Yüzbaşı Alaric ile Yüzleşme",
+      "atmosphere": "Han kapısı ağır bir tekmeyle ardına kadar savrulur; omuzları külle kaplı Yüzbaşı Alaric kılıç kabzasında eliyle eşikte belirir. Buz gibi bakışları odadaki dört kahramanı ve şömine gölgesini tarar.",
+      "dilemma": "Alaric, Soren'i 'Külkanat Vaelgor'un mührünü bozan hain' ilan ederek teslimini istiyor — 4 kişilik ekip neye oy verecek?",
+      "threatClockFloor": 1,
+      "enemyCounterTactic": "NONE",
+      "choices": [
+        {
+          "id": "vote_bluff_hide",
+          "label": "Blöf ve Saklama (Zorluk 15)",
+          "description": "Soren'i gizlice kiler kapağından aşağı indir ve Alaric'i soğukkanlı bir yalanla oyala.",
+          "recommendedCharacterId": "doran",
+          "dc": 15,
+          "isScoutOrLieCheck": true,
+          "grantFlag": "plan_bluff_hide",
+          "nextSceneId": "act3_clutch_bluff",
+          "failNextSceneId": "act3_clutch_bluff",
+          "successLog": "Ekip Soren'i kiler kapağına saklayıp Yüzbaşı Alaric'i oyalamaya karar verdi.",
+          "failLog": "Oylama gergin geçti; Soren kiler kapağına yönelirken tahta gıcırdadı."
+        },
+        {
+          "id": "vote_confront_parchment",
+          "label": "Yüzleşme — Parşömeni Masaya Vur (Zorluk 16)",
+          "description": "Yanmış kırmızı mühürlü parşömeni Alaric'in gözleri önüne ser ve gizli antlaşmayı haykır.",
+          "recommendedCharacterId": "mira",
+          "dc": 16,
+          "bonusFlag": "clue_council_kingdom_pact",
+          "bonusFlagModifier": 2,
+          "grantFlag": "plan_confront_parchment",
+          "nextSceneId": "act3_clutch_confront",
+          "failNextSceneId": "act3_clutch_confront",
+          "successLog": "Ekip gizli antlaşmayı Alaric'in yüzüne vurma kararı aldı; han salonunda nefesler tutuldu.",
+          "failLog": "Ekip yüzleşme kararı aldı; Alaric'in çenesi kasıldı, eldivenli eli çeliğe uzandı."
+        },
+        {
+          "id": "vote_dirty_bargain",
+          "label": "Kirli Pazarlık (Zorluk 14)",
+          "description": "Soren'i muhafızlara teslim et; karşılığında güvenli geçiş belgesi ve altın kesesi kopar.",
+          "recommendedCharacterId": "kael",
+          "dc": 14,
+          "grantFlag": "plan_dirty_bargain",
+          "nextSceneId": "act3_clutch_bargain",
+          "failNextSceneId": "act3_clutch_bargain",
+          "successLog": "Ekip soğuk bir hesapla Soren'i pazarlık masasına sürdü.",
+          "failLog": "Pazarlık önerisi Soren'in gözlerinde dehşet, Alaric'in dudaklarında alaycı bir gölge bıraktı."
+        }
+      ]
+    },
+    {
+      "id": "act3_clutch_bluff",
+      "actNumber": 3,
+      "sceneType": "Clutch",
+      "speakerId": "npc_alaric",
+      "speakerName": "Yüzbaşı Alaric & Büyü-Avcısı",
+      "speakerRole": "Kırılma ve Ölüm Kalım Anı",
+      "title": "Perde 3 — Kırılma Anı: Takip Rünü Patlıyor",
+      "atmosphere": "Kiler kapağının altında Soren'in omzundaki takip rünü aniden kızıl bir kıvılcımla patlar; muhafızlar kılıçlarını çeker! Şüphe ve Baskın 3/4'e dayanırken penceredeki Büyü-Avcısı partinin kader zarlarına lanet savurur.",
+      "dilemma": "Duruşunu seç, kritik 1d20 atışını yap — sonuç yetmezse 4 saniye içinde takım arkadaşların Öngörü Zarlarıyla seni kurtarabilir!",
+      "threatClockFloor": 3,
+      "enemyCounterTactic": "LOCK_AND_POISON",
+      "choices": [
+        {
+          "id": "clutch_bluff_roll",
+          "label": "Son Blöf & Kiler Kaçışı (Kritik 1d20)",
+          "description": "Masa devirip duman perdesi aç; Soren ile birlikte arka geçitten kül fırtınasına sız.",
+          "recommendedCharacterId": "doran",
+          "dc": 15,
+          "isScoutOrLieCheck": true,
+          "isClutchCheck": true,
+          "nextSceneId": "ending_ash_escape",
+          "failNextSceneId": "act3_final_escape",
+          "successLog": "Kusursuz bir zamanlamayla şömine külleri havalandı; ekip Soren'i kaptığı gibi arka avludan ormana sızdı!",
+          "failLog": "Büyü-Avcısının oku omzu sıyırdı ve ağır darbe indi! Kılıçlar çekildi, son kaçış turu başlıyor!"
+        }
+      ]
+    },
+    {
+      "id": "act3_clutch_confront",
+      "actNumber": 3,
+      "sceneType": "Clutch",
+      "speakerId": "npc_alaric",
+      "speakerName": "Yüzbaşı Alaric & Büyü-Avcısı",
+      "speakerRole": "Kırılma ve Ölüm Kalım Anı",
+      "title": "Perde 3 — Kırılma Anı: Mühür Masada",
+      "atmosphere": "Yanmış parşömen meşe masaya çarparken Alaric'in gözleri büyür; tam o anda tavan kirişindeki Büyü-Avcısı sessizliği bozmak için lanet büyüsü örer. Şüphe ve Baskın 3/4'e dayanır, hanın şöminesi kor gibi parlar.",
+      "dilemma": "Duruşunu seç, Alaric'i hakikatle bastırmak için kritik 1d20 at — düşersen arkadaşların 4 saniye içinde Öngörü Zarlarıyla yetişebilir!",
+      "threatClockFloor": 3,
+      "enemyCounterTactic": "LOCK_AND_POISON",
+      "choices": [
+        {
+          "id": "clutch_confront_roll",
+          "label": "Hakikati Haykır & Baskını Durdur (Kritik 1d20)",
+          "description": "Krallık–Konsey ihanetini muhafızların önünde ifşa ederek Alaric'i geri çekilmeye zorla.",
+          "recommendedCharacterId": "mira",
+          "dc": 16,
+          "bonusFlag": "clue_council_kingdom_pact",
+          "bonusFlagModifier": 2,
+          "isClutchCheck": true,
+          "nextSceneId": "ending_ash_escape",
+          "failNextSceneId": "act3_final_escape",
+          "successLog": "Parşömenin mührünü gören muhafızlar duraksadı; Alaric dişlerini sıkarak yol verdi ve ekip Soren'le fırtınaya çıktı!",
+          "failLog": "Alaric 'Yakın o parşömeni!' diye kükredi; alevli bir darbe safları yardı! Son kaçış turu!"
+        }
+      ]
+    },
+    {
+      "id": "act3_clutch_bargain",
+      "actNumber": 3,
+      "sceneType": "Clutch",
+      "speakerId": "npc_alaric",
+      "speakerName": "Yüzbaşı Alaric & Büyü-Avcısı",
+      "speakerRole": "Kırılma ve Ölüm Kalım Anı",
+      "title": "Perde 3 — Kırılma Anı: Çelik ve Altın",
+      "atmosphere": "Soren dizlerinin üzerine çökerken omzundaki takip rünü parlar; Alaric'in arkasındaki Büyü-Avcısı hanı tamamen susturmak için kılıcını çeker. Şüphe ve Baskın 3/4'e tırmanmıştır.",
+      "dilemma": "Alaric'i anlaşmaya sadık tutmak için kritik 1d20 at — aksi hâlde ikili ihanetle han alev alacak!",
+      "threatClockFloor": 3,
+      "enemyCounterTactic": "LOCK_AND_POISON",
+      "choices": [
+        {
+          "id": "clutch_bargain_roll",
+          "label": "Sözünü Çelikle Mühürle (Kritik 1d20)",
+          "description": "Alaric'in gözlerinin içine bakarak geçiş mührünü ve altın kesesini kan dökülmeden al.",
+          "recommendedCharacterId": "kael",
+          "dc": 14,
+          "isClutchCheck": true,
+          "nextSceneId": "ending_blood_pact",
+          "failNextSceneId": "act3_final_escape",
+          "successLog": "Alaric ağır altın kesesini masaya attı; muhafızlar Soren'i zincirlerken size krallık mühürlü yol belgesi verildi.",
+          "failLog": "Büyü-Avcısı 'Tanık bırakmayın!' diye atıldı; han birden bire alev ve çelik fırtınasına döndü!"
+        }
+      ]
+    },
+    {
+      "id": "act3_final_escape",
+      "actNumber": 3,
+      "sceneType": "FinalEscape",
+      "speakerId": "npc_alaric",
+      "speakerName": "Altın Kadeh Hanı — Alevler İçinde",
+      "speakerRole": "Son Kaçış Turu",
+      "title": "Son Kaçış — Alev ve Küllerin Arasından",
+      "atmosphere": "Şömine ateşi devrilen masalara sıçrar, han dumanla boğulur. Ağır darbe alan kahramanın yarası mühürlenirken kalan tüm güçle arka kapıya yüklenmekten başka çare kalmaz.",
+      "dilemma": "Dumanı yaran son hamleyle alevlerin dışına fırlayın!",
+      "threatClockFloor": 4,
+      "enemyCounterTactic": "NONE",
+      "choices": [
+        {
+          "id": "final_escape_push",
+          "label": "Alevleri Yarıp Geceye Fırla",
+          "description": "Alınan kalıcı yaranın bedeliyle kılıçları savuşturup kül yağmuruna çık.",
+          "recommendedCharacterId": "kael",
+          "dc": 0,
+          "nextSceneId": "ending_scarred_escape",
+          "failNextSceneId": "ending_scarred_escape",
+          "successLog": "Kırık camlar ve yükselen korlar arasından geceye fırladınız — sağ çıktınız ama bu gecenin izi sonsuza dek kaldı.",
+          "failLog": "Alevler arasından sürünerek çıktınız."
+        }
+      ]
+    },
+    {
+      "id": "ending_ash_escape",
+      "actNumber": 4,
+      "sceneType": "Ending",
+      "endingId": "ash_escape",
+      "speakerId": "npc_soren",
+      "speakerName": "Soren",
+      "speakerRole": "Son 1 / 3",
+      "title": "Küllerin İçinden Kaçış",
+      "atmosphere": "Altın Kadeh Hanı'nın sıcak ışığı ardınızda kül fırtınasında kaybolurken Soren nefes nefese parşömeni göğsüne bastırır. Fısıldayan Orman'ın kara ağaçları sizi yuttuğunda hem kaçak çırak hem de Konsey'in en tehlikeli sırrı elinizdedir.",
+      "dilemma": "Kül Gecesi zaferle kapandı — gerçek savaş şimdi başlıyor.",
+      "choices": []
+    },
+    {
+      "id": "ending_blood_pact",
+      "actNumber": 4,
+      "sceneType": "Ending",
+      "endingId": "blood_pact",
+      "speakerId": "npc_alaric",
+      "speakerName": "Yüzbaşı Alaric",
+      "speakerRole": "Son 2 / 3",
+      "title": "Kanlı Antlaşma",
+      "atmosphere": "Soren zincirlenip kül yağmuruna çıkarılırken yüzünüzü şömineye çevirirsiniz. Masada ağır bir altın kesesi ve Yüzbaşı Alaric'in size borçlu olduğu kanlı bir kraliyet mührü durmaktadır.",
+      "dilemma": "Hayatta kaldınız ve güç kazandınız — fakat vicdanınızın gölgesi uzun sürecek.",
+      "choices": []
+    },
+    {
+      "id": "ending_scarred_escape",
+      "actNumber": 4,
+      "sceneType": "Ending",
+      "endingId": "scarred_escape",
+      "speakerId": "npc_soren",
+      "speakerName": "Kül Gecesi Kroniği",
+      "speakerRole": "Son 3 / 3",
+      "title": "İzli Kurtuluş",
+      "atmosphere": "Alev alan Altın Kadeh Hanı'nın ardında dumanlar yükselirken dört yoldaş geceye karışır. İlk Kalıcı İz teninize ve hikâyenize kazındı; artık Külkanat Vaelgor'un gölgesinden kaçış yok.",
+      "dilemma": "Yaralı ama ayaktasınız — bu iz sizi güçlendirecek de, sınayacak da.",
+      "choices": []
+    }
+  ]
+}

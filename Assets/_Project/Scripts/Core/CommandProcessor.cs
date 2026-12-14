@@ -1,0 +1,388 @@
+using System;
+using System.Collections.Generic;
+
+namespace Zindan.Core
+{
+    public sealed class CommandExecutionResult
+    {
+        public bool Success { get; set; }
+        public string Message { get; set; } = string.Empty;
+        public List<string> Events { get; } = new List<string>();
+        public VoteResolutionResult VoteResult { get; set; }
+        public DamageResolution DamageResult { get; set; }
+    }
+
+    /// <summary>
+    /// Deterministic single entry point executing every IGameCommand against PartyState.
+    /// Ready for Solo, Hotseat, and future Online Co-op replication.
+    /// </summary>
+    public static class CommandProcessor
+    {
+        public static CommandExecutionResult Execute(
+            PartyState state,
+            IGameCommand command,
+            IRandomProvider rng = null,
+            GoldenSliceScenarioData scenario = null)
+        {
+            var res = new CommandExecutionResult();
+            if (state == null || command == null)
+            {
+                res.Message = "Geçersiz durum veya komut.";
+                return res;
+            }
+
+            rng = rng ?? new SystemRandomProvider();
+
+            switch (command)
+            {
+                case SetStanceCommand cmd:
+                    return HandleSetStance(state, cmd, res);
+
+                case KaelBoostDieCommand cmd:
+                    return WrapForesight(state, ForesightPool.KaelBoostDie(state.GetCharacter(cmd.ActorId), cmd.DieId, cmd.Boost), res);
+
+                case KaelGuardAllyCommand cmd:
+                    return WrapForesight(state, ForesightPool.KaelGuardAlly(state.GetCharacter(cmd.ActorId), state.GetCharacter(cmd.AllyId)), res);
+
+                case MiraMergeDiceCommand cmd:
+                    return WrapForesight(state, ForesightPool.MiraMergeDice(state, state.GetCharacter(cmd.ActorId), cmd.FirstDieId, cmd.SecondDieId, res.Events), res);
+
+                case MiraOverloadDieCommand cmd:
+                    return WrapForesight(state, ForesightPool.MiraOverloadDie(state, state.GetCharacter(cmd.ActorId), cmd.DieId, res.Events), res);
+
+                case UnlockDieCommand cmd:
+                    return WrapForesight(state, ForesightPool.UnlockDieWithHp(state.GetCharacter(cmd.ActorId), cmd.DieId), res);
+
+                case VexCleanseDieCommand cmd:
+                    return WrapForesight(state, ForesightPool.VexCleansePoisonedDie(state.GetCharacter(cmd.ActorId), state.GetCharacter(cmd.TargetCharacterId), cmd.DieId), res);
+
+                case VexReviveAllyCommand cmd:
+                    return WrapForesight(state, ForesightPool.VexReviveDownedAlly(state.GetCharacter(cmd.ActorId), state.GetCharacter(cmd.TargetCharacterId)), res);
+
+                case CastVoteCommand cmd:
+                    res.Success = PartyVotingSystem.CastVote(state, cmd.ActorId, cmd.OptionId);
+                    res.Message = res.Success ? $"{cmd.ActorId} oyunu verdi: {cmd.OptionId}." : "Oy kaydedilemedi.";
+                    return res;
+
+                case ResolveVoteCommand _:
+                    return HandleResolveVote(state, rng, scenario, res);
+
+                case ExecuteD20CheckCommand cmd:
+                    return HandleExecuteD20Check(state, cmd, rng, scenario, res);
+
+                case AssistRollCommand cmd:
+                    return WrapForesight(state, ForesightPool.ApplyAllyAssist(state, state.GetCharacter(cmd.ActorId), cmd.DieId, res.Events), res);
+
+                case FinalizePendingRollCommand _:
+                    return HandleFinalizePendingRoll(state, rng, scenario, res);
+
+                case TriggerEnemyCounterCommand _:
+                    return HandleEnemyCounter(state, rng, res);
+
+                case ApplyDamageCommand cmd:
+                    var dmg = ScarManager.ApplyDamage(state, state.GetCharacter(cmd.ActorId), cmd.Damage, res.Events);
+                    res.DamageResult = dmg;
+                    res.Success = true;
+                    res.Message = dmg.TriggeredScar
+                        ? $"{dmg.ActualTargetId} 0 HP'ye düştü ve Kalıcı İz aldı ({dmg.AwardedScarId})!"
+                        : $"{dmg.ActualTargetId} {dmg.DamageDealt} hasar aldı.";
+                    AppendLog(state, res.Message);
+                    return res;
+
+                default:
+                    res.Message = $"Desteklenmeyen komut: {command.CommandType}";
+                    return res;
+            }
+        }
+
+        private static CommandExecutionResult HandleSetStance(PartyState state, SetStanceCommand cmd, CommandExecutionResult res)
+        {
+            var c = state.GetCharacter(cmd.ActorId);
+            if (c == null)
+            {
+                res.Message = "Karakter bulunamadı.";
+                return res;
+            }
+            c.Stance = cmd.Stance;
+            res.Success = true;
+            res.Message = $"{c.Name} duruşunu değiştirdi: {cmd.Stance}.";
+            res.Events.Add($"STANCE_CHANGED:{c.Id}:{cmd.Stance}");
+            return res;
+        }
+
+        private static CommandExecutionResult HandleResolveVote(
+            PartyState state, IRandomProvider rng, GoldenSliceScenarioData scenario, CommandExecutionResult res)
+        {
+            var vote = PartyVotingSystem.ResolveVote(state, rng, res.Events);
+            res.VoteResult = vote;
+            res.Success = vote.Resolved;
+            res.Message = vote.Summary;
+            AppendLog(state, vote.Summary);
+
+            if (vote.Resolved && scenario != null)
+            {
+                var scene = scenario.GetScene(state.CurrentSceneId);
+                var chosen = scene?.GetChoice(vote.WinningOptionId);
+                if (chosen != null)
+                {
+                    if (!string.IsNullOrEmpty(chosen.GrantFlag) && !state.Flags.Contains(chosen.GrantFlag))
+                        state.Flags.Add(chosen.GrantFlag);
+                    if (!string.IsNullOrEmpty(chosen.NextSceneId))
+                        TransitionToScene(state, chosen.NextSceneId, scenario, rng, res.Events);
+                }
+            }
+
+            state.Votes.Clear();
+            return res;
+        }
+
+        private static CommandExecutionResult HandleExecuteD20Check(
+            PartyState state,
+            ExecuteD20CheckCommand cmd,
+            IRandomProvider rng,
+            GoldenSliceScenarioData scenario,
+            CommandExecutionResult res)
+        {
+            var actor = state.GetCharacter(cmd.ActorId) ?? state.ActiveCharacter;
+            if (actor == null || actor.IsPermanentlyOut)
+            {
+                res.Message = "Aktif karakter hamle yapamaz.";
+                return res;
+            }
+
+            var scene = scenario?.GetScene(state.CurrentSceneId);
+            var choice = scene?.GetChoice(cmd.ChoiceId);
+
+            // Narrative auto-advance (DC 0, e.g., final escape)
+            if (choice != null && choice.Dc <= 0)
+            {
+                res.Success = true;
+                res.Message = choice.SuccessLog;
+                AppendLog(state, choice.SuccessLog);
+                TransitionToScene(state, choice.NextSceneId, scenario, rng, res.Events);
+                return res;
+            }
+
+            int selfBonus = 0;
+            if (!string.IsNullOrEmpty(cmd.SelfForesightDieId))
+            {
+                var spend = ForesightPool.ConsumeDie(state, actor, cmd.SelfForesightDieId, res.Events);
+                if (spend.Success) selfBonus = spend.EffectiveBonus;
+            }
+
+            int flagBonus = (choice != null && !string.IsNullOrEmpty(choice.BonusFlag) && state.Flags.Contains(choice.BonusFlag))
+                ? choice.BonusFlagModifier
+                : 0;
+            int modifier = D20Engine.GetCharacterCheckModifier(
+                actor,
+                choice != null && choice.IsScoutOrLieCheck,
+                state.PartyInfoBonus,
+                flagBonus);
+
+            int baseDc = choice != null ? choice.Dc : D20Engine.StandardFullThreshold;
+            int fullThreshold = D20Engine.ComputeEffectiveFullThreshold(baseDc, actor.Stance);
+            int rawRoll = rng.RollDie(20);
+
+            // Consume one-turn FocusBonus (+1 Odak) after applying
+            actor.FocusBonus = 0;
+
+            var pending = new PendingRollState
+            {
+                RollId = $"roll_t{state.TurnCounter}_{actor.Id}",
+                ActorId = actor.Id,
+                ChoiceId = cmd.ChoiceId ?? string.Empty,
+                Label = choice != null ? choice.Label : "Kritik Zar",
+                RawRoll = rawRoll,
+                BaseModifier = modifier,
+                SelfForesightBonus = selfBonus,
+                AssistBonus = 0,
+                FullThreshold = fullThreshold,
+                Stance = actor.Stance,
+                IsClutch = choice != null && choice.IsClutchCheck,
+                AssistWindowOpen = false,
+                Resolved = false
+            };
+
+            state.PendingRoll = pending;
+
+            bool needsRescue = pending.CurrentTier != D20OutcomeTier.Full;
+            bool hasStandingHelper = HasAvailableAssistAlly(state, actor.Id);
+
+            if (cmd.AllowAssistWindow && needsRescue && hasStandingHelper)
+            {
+                pending.AssistWindowOpen = true;
+                res.Success = true;
+                res.Message = $"{actor.Name} 1d20 attı: {pending.RawRoll} + {modifier + selfBonus} = {pending.Total} ({pending.CurrentTier}). 4 saniyelik Assist penceresi açıldı!";
+                res.Events.Add("ASSIST_WINDOW_OPENED");
+                return res;
+            }
+
+            return HandleFinalizePendingRoll(state, rng, scenario, res);
+        }
+
+        private static CommandExecutionResult HandleFinalizePendingRoll(
+            PartyState state, IRandomProvider rng, GoldenSliceScenarioData scenario, CommandExecutionResult res)
+        {
+            var pending = state.PendingRoll;
+            if (pending == null || pending.Resolved)
+            {
+                res.Message = "Sonuçlandırılacak açık bir zar yok.";
+                return res;
+            }
+
+            pending.AssistWindowOpen = false;
+            pending.Resolved = true;
+
+            var actor = state.GetCharacter(pending.ActorId);
+            var tier = pending.CurrentTier;
+            var stanceRules = D20Engine.GetStanceRules(pending.Stance);
+
+            if (pending.RawRoll == 20) state.Stats.Nat20Count++;
+            if (pending.RawRoll == 1) state.Stats.Nat1Count++;
+            if (tier == D20OutcomeTier.Full) state.Stats.FullSuccesses++;
+            else if (tier == D20OutcomeTier.Partial) state.Stats.PartialSuccesses++;
+            else state.Stats.Failures++;
+
+            var scene = scenario?.GetScene(state.CurrentSceneId);
+            var choice = scene?.GetChoice(pending.ChoiceId);
+
+            if (tier == D20OutcomeTier.Full)
+            {
+                res.Events.Add("ROLL_FULL_SUCCESS");
+                if (choice != null)
+                {
+                    if (!string.IsNullOrEmpty(choice.GrantFlag) && !state.Flags.Contains(choice.GrantFlag))
+                        state.Flags.Add(choice.GrantFlag);
+                    if (choice.GrantPartyBonus > 0)
+                        state.PartyInfoBonus += choice.GrantPartyBonus;
+                    res.Message = !string.IsNullOrEmpty(choice.SuccessLog) ? choice.SuccessLog : $"Tam Başarı ({pending.Total})!";
+                }
+                else
+                {
+                    res.Message = $"Tam Başarı ({pending.Total})!";
+                }
+            }
+            else if (tier == D20OutcomeTier.Partial)
+            {
+                res.Events.Add("ROLL_PARTIAL_SUCCESS");
+                if (choice != null && !string.IsNullOrEmpty(choice.GrantFlag) && !state.Flags.Contains(choice.GrantFlag))
+                    state.Flags.Add(choice.GrantFlag);
+                if (choice != null && choice.GrantPartyBonus > 0)
+                    state.PartyInfoBonus += choice.GrantPartyBonus;
+
+                if (!stanceRules.PreventsClockOnPartial)
+                {
+                    ClockManager.AdvanceThreatClock(state, 1, res.Events);
+                }
+                else
+                {
+                    // Defensive stance trades clock tick for minor strain
+                    ScarManager.ApplyDamage(state, actor, 2, res.Events);
+                }
+
+                res.Message = $"Bedelli Başarı ({pending.Total}): Aksiyon gerçekleşti ancak bedel ödendi!";
+            }
+            else
+            {
+                res.Events.Add("ROLL_FAILURE");
+                ClockManager.AdvanceThreatClock(state, 2, res.Events);
+                int baseFailDmg = pending.IsClutch ? 28 : 6;
+                int finalDmg = D20Engine.CalculateIncomingDamage(baseFailDmg, pending.Stance, D20OutcomeTier.Fail);
+                res.DamageResult = ScarManager.ApplyDamage(state, actor, finalDmg, res.Events);
+                res.Message = choice != null && !string.IsNullOrEmpty(choice.FailLog)
+                    ? choice.FailLog
+                    : $"Başarısızlık ({pending.Total})! Tehdit +2 ve {finalDmg} hasar!";
+            }
+
+            AppendLog(state, res.Message);
+
+            // Scene progression
+            if (choice != null && scenario != null)
+            {
+                bool succeeded = tier == D20OutcomeTier.Full || (tier == D20OutcomeTier.Partial && !pending.IsClutch)
+                    || (tier == D20OutcomeTier.Partial && state.ThreatClock.CurrentSegments < state.ThreatClock.TotalSegments);
+                string nextId = succeeded ? choice.NextSceneId : choice.FailNextSceneId;
+                if (!string.IsNullOrEmpty(nextId))
+                {
+                    TransitionToScene(state, nextId, scenario, rng, res.Events);
+                }
+            }
+
+            ForesightPool.AdvanceTurnAndCheckRefresh(state, rng, res.Events);
+            if (state.Characters.Count > 0)
+                state.ActiveCharacterIndex = (state.ActiveCharacterIndex + 1) % state.Characters.Count;
+
+            res.Success = true;
+            return res;
+        }
+
+        private static CommandExecutionResult HandleEnemyCounter(PartyState state, IRandomProvider rng, CommandExecutionResult res)
+        {
+            var (lo, ld, po, pd) = ForesightPool.ApplySpellhunterCounter(state, rng);
+            res.Success = !string.IsNullOrEmpty(ld) || !string.IsNullOrEmpty(pd);
+            if (!string.IsNullOrEmpty(ld)) res.Events.Add($"ENEMY_LOCKED_DIE:{lo}:{ld}");
+            if (!string.IsNullOrEmpty(pd)) res.Events.Add($"ENEMY_POISONED_DIE:{po}:{pd}");
+            res.Message = "Büyü-Avcısı laneti indi: en yüksek Öngörü Zarı kilitlendi ve bir zar zehirlendi!";
+            AppendLog(state, res.Message);
+            return res;
+        }
+
+        private static void TransitionToScene(
+            PartyState state,
+            string nextSceneId,
+            GoldenSliceScenarioData scenario,
+            IRandomProvider rng,
+            List<string> events)
+        {
+            var next = scenario.GetScene(nextSceneId);
+            if (next == null) return;
+
+            state.CurrentSceneId = next.Id;
+            events.Add($"SCENE_CHANGED:{next.Id}");
+
+            if (next.ThreatClockFloor > 0)
+                ClockManager.EnsureClockFloor(state, next.ThreatClockFloor, events);
+
+            if (next.EnemyCounterTactic == "LOCK_AND_POISON")
+            {
+                var (lo, ld, po, pd) = ForesightPool.ApplySpellhunterCounter(state, rng);
+                if (!string.IsNullOrEmpty(ld)) events.Add($"ENEMY_LOCKED_DIE:{lo}:{ld}");
+                if (!string.IsNullOrEmpty(pd)) events.Add($"ENEMY_POISONED_DIE:{po}:{pd}");
+            }
+
+            if (next.SceneType == "Ending" && !string.IsNullOrEmpty(next.EndingId))
+            {
+                state.EndingId = next.EndingId;
+                events.Add($"ENDING_REACHED:{next.EndingId}");
+            }
+        }
+
+        private static bool HasAvailableAssistAlly(PartyState state, string actorId)
+        {
+            foreach (var c in state.Characters)
+            {
+                if (c.Id == actorId || c.IsDowned || c.IsPermanentlyOut) continue;
+                foreach (var d in c.ForesightDice)
+                {
+                    if (!d.Used && d.Status != ForesightDieStatus.Locked) return true;
+                }
+            }
+            return false;
+        }
+
+        private static CommandExecutionResult WrapForesight(PartyState state, ForesightActionResult action, CommandExecutionResult res)
+        {
+            res.Success = action.Success;
+            res.Message = action.Message;
+            if (action.Success) AppendLog(state, action.Message);
+            return res;
+        }
+
+        private static void AppendLog(PartyState state, string message)
+        {
+            if (string.IsNullOrWhiteSpace(message)) return;
+            state.EventLog.Add(message);
+            if (state.EventLog.Count > 30) state.EventLog.RemoveAt(0);
+        }
+    }
+}
