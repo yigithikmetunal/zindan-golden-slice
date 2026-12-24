@@ -325,7 +325,7 @@ namespace Zindan.UI
                 clockRadialFill.color = clk.CurrentSegments >= 3 ? ObsidianTheme.StatusThreat : ObsidianTheme.AccentCrimson;
             }
             if (clockValueText != null)
-                clockValueText.text = $"{clk.Name.ToUpperInvariant()}\n<size=18><color=#D4A853>{clk.CurrentSegments} / {clk.TotalSegments}</color></size>";
+                clockValueText.text = $"{clk.Name.ToUpperInvariant()}\n<size=18><color=#6E1419>{clk.CurrentSegments} / {clk.TotalSegments}</color></size>";
 
             if (modeToggleLabel != null)
                 modeToggleLabel.text = _state.PlayMode == GamePlayMode.Solo ? "Mod: SOLO" : "Mod: HOTSEAT";
@@ -362,16 +362,16 @@ namespace Zindan.UI
             if (scene == null) return;
 
             if (speakerHeaderText != null)
-                speakerHeaderText.text = $"{scene.SpeakerName.ToUpperInvariant()}\n<size=10><color=#B2A28A>{scene.SpeakerRole}</color></size>";
+                speakerHeaderText.text = $"{scene.SpeakerName.ToUpperInvariant()}\n<size=11><color=#3B2B1E>{scene.SpeakerRole}</color></size>";
             if (sceneTitleText != null)
                 sceneTitleText.text = scene.Title;
 
             string votePrompt = scene.SceneType == "GroupVote"
-                ? $"\n\n<color=#D4A853>◈ OYLAMA SIRASI: {_state.Characters[Mathf.Clamp(_hotseatVoterIndex, 0, _state.Characters.Count - 1)].Name} ({_state.Votes.Count}/4 oy verildi)</color>"
+                ? $"\n\n<color=#6E1419>◈ OYLAMA SIRASI: {_state.Characters[Mathf.Clamp(_hotseatVoterIndex, 0, _state.Characters.Count - 1)].Name} ({_state.Votes.Count}/4 oy verildi)</color>"
                 : string.Empty;
 
             if (narrativeBodyText != null)
-                narrativeBodyText.text = $"{scene.Atmosphere}\n\n<color=#E6D7BA><i>{scene.Dilemma}</i></color>{votePrompt}";
+                narrativeBodyText.text = $"{scene.Atmosphere}\n\n<color=#110B07><b><i>{scene.Dilemma}</i></b></color>{votePrompt}";
 
             if (statusLogText != null)
             {
@@ -406,7 +406,7 @@ namespace Zindan.UI
                 bg.type = Image.Type.Sliced;
             }
             bg.color = choice.IsClutchCheck
-                ? new Color(1.00f, 0.72f, 0.68f, 0.98f)
+                ? new Color(0.96f, 0.80f, 0.76f, 0.98f)
                 : ObsidianTheme.ParchmentTint;
 
             var hlg = go.AddComponent<HorizontalLayoutGroup>();
@@ -448,7 +448,7 @@ namespace Zindan.UI
                 ObsidianTheme.ApplyCrispFont(bTxt);
                 bTxt.text = "◈";
                 bTxt.fontSize = 15;
-                bTxt.color = ObsidianTheme.AccentGold;
+                bTxt.color = ObsidianTheme.HeadingAccent;
                 bTxt.alignment = TextAlignmentOptions.Center;
                 bTxt.raycastTarget = false;
                 var bLe = bulletGo.AddComponent<LayoutElement>();
@@ -461,13 +461,13 @@ namespace Zindan.UI
             txtGo.transform.SetParent(go.transform, false);
             var txt = txtGo.AddComponent<TextMeshProUGUI>();
             ObsidianTheme.ApplyCrispFont(txt);
-            txt.fontSize = 13.5f;
+            txt.fontSize = 14.5f;
             txt.fontStyle = FontStyles.Bold;
             txt.color = ObsidianTheme.TextPrimary;
             txt.alignment = TextAlignmentOptions.MidlineLeft;
             txt.textWrappingMode = TextWrappingModes.Normal;
             txt.richText = true;
-            txt.text = $"{choice.Label}\n<size=11><color=#B2A28A>{choice.Description}</color></size>";
+            txt.text = $"{choice.Label}\n<size=11.5><color=#3B2B1E>{choice.Description}</color></size>";
             txt.raycastTarget = false;
             txt.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
 
@@ -480,7 +480,7 @@ namespace Zindan.UI
                 ObsidianTheme.ApplyCrispFont(dcTxt);
                 dcTxt.fontSize = 11.5f;
                 dcTxt.fontStyle = FontStyles.Bold;
-                dcTxt.color = choice.IsClutchCheck ? ObsidianTheme.StatusThreat : ObsidianTheme.AccentGold;
+                dcTxt.color = choice.IsClutchCheck ? ObsidianTheme.StatusThreat : ObsidianTheme.HeadingAccent;
                 dcTxt.alignment = TextAlignmentOptions.MidlineRight;
                 dcTxt.text = $"{choice.Dc}+\n<size=9>TAM</size>";
                 dcTxt.richText = true;

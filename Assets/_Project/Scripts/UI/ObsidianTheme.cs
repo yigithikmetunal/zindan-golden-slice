@@ -4,28 +4,29 @@ using UnityEngine;
 namespace Zindan.UI
 {
     /// <summary>
-    /// Tabletop Grimoire palette (smoked charred parchment, antique brass gold,
-    /// crimson wax seal, warm aged ivory & sepia inks) with high-contrast semantic status colors
-    /// and a null-safe crisp TMP_FontAsset resolver supporting full Turkish glyphs.
+    /// Tabletop Grimoire palette: crisp black & espresso fountain-pen ink on warm aged
+    /// antique parchment, with crimson wax headings and high-contrast semantic status colors.
     /// </summary>
     public static class ObsidianTheme
     {
         public static readonly Color BgVoid = new Color(0.055f, 0.051f, 0.067f, 1f);            // #0E0D11
-        public static readonly Color BgSurface = new Color(0.086f, 0.071f, 0.063f, 0.92f);      // rgba(22,18,16,0.92)
-        public static readonly Color BgElevated = new Color(0.133f, 0.106f, 0.090f, 0.96f);     // rgba(34,27,23,0.96)
-        public static readonly Color ParchmentTint = new Color(1.000f, 0.980f, 0.941f, 0.94f);  // rgba(255,250,240,0.94)
+        public static readonly Color BgSurface = new Color(0.898f, 0.827f, 0.686f, 0.96f);      // #E5D3AF warm parchment
+        public static readonly Color BgElevated = new Color(0.871f, 0.784f, 0.620f, 0.98f);     // #DEC89E
+        public static readonly Color ParchmentTint = new Color(1.000f, 1.000f, 1.000f, 0.96f);
         public static readonly Color AccentGold = new Color(0.831f, 0.659f, 0.325f, 1f);        // #D4A853
         public static readonly Color AccentCrimson = new Color(0.659f, 0.141f, 0.165f, 1f);     // #A8242A
-        public static readonly Color BorderGold = new Color(0.831f, 0.659f, 0.325f, 0.42f);     // rgba(212,168,83,0.42)
-        public static readonly Color TextPrimary = new Color(0.941f, 0.894f, 0.800f, 1f);       // #F0E4CC
-        public static readonly Color TextMuted = new Color(0.698f, 0.635f, 0.541f, 1f);         // #B2A28A
+        public static readonly Color HeadingAccent = new Color(0.431f, 0.078f, 0.098f, 1f);     // #6E1419 deep wax-crimson ink
+        public static readonly Color BorderGold = new Color(0.361f, 0.239f, 0.118f, 0.55f);     // dark antique bronze
+        public static readonly Color TextPrimary = new Color(0.067f, 0.043f, 0.027f, 1f);       // #110B07 crisp black ink
+        public static readonly Color TextMuted = new Color(0.231f, 0.169f, 0.118f, 1f);         // #3B2B1E dark espresso ink
+        public static readonly Color TextOnDark = new Color(0.965f, 0.918f, 0.824f, 1f);        // #F6EAD2 for HP bar & d20 medallion
 
-        // Semantic Status Colors (Preserved High Contrast)
-        public static readonly Color StatusFull = new Color(0.180f, 0.545f, 0.341f, 1f);        // #2E8B57 Emerald
-        public static readonly Color StatusPartial = new Color(0.851f, 0.467f, 0.024f, 1f);     // #D97706 Amber
-        public static readonly Color StatusThreat = new Color(0.863f, 0.149f, 0.149f, 1f);      // #DC2626 Crimson
-        public static readonly Color StatusLocked = new Color(0.220f, 0.741f, 0.973f, 1f);      // #38BDF8 Ice Blue
-        public static readonly Color StatusPoison = new Color(0.518f, 0.800f, 0.086f, 1f);      // #84CC16 Acid Green
+        // Semantic Status Ink Colors (High Contrast on Warm Parchment)
+        public static readonly Color StatusFull = new Color(0.086f, 0.396f, 0.204f, 1f);        // #166534
+        public static readonly Color StatusPartial = new Color(0.604f, 0.204f, 0.071f, 1f);     // #9A3412
+        public static readonly Color StatusThreat = new Color(0.600f, 0.106f, 0.106f, 1f);      // #991B1B
+        public static readonly Color StatusLocked = new Color(0.012f, 0.412f, 0.631f, 1f);      // #0369A1
+        public static readonly Color StatusPoison = new Color(0.247f, 0.384f, 0.071f, 1f);      // #3F6212
 
         private static TMP_FontAsset _cachedFont;
 

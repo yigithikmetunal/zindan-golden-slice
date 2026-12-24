@@ -71,13 +71,20 @@ namespace Zindan.UI
             }
 
             if (c.IsPermanentlyOut)
-                bg.color = new Color(0.55f, 0.25f, 0.25f, 0.90f);
+                bg.color = new Color(0.68f, 0.56f, 0.54f, 0.92f);
             else if (c.IsDowned)
-                bg.color = new Color(0.88f, 0.48f, 0.45f, 0.96f);
+                bg.color = new Color(0.94f, 0.76f, 0.74f, 0.96f);
             else if (isActive)
-                bg.color = new Color(1.0f, 0.94f, 0.78f, 0.98f);
+                bg.color = new Color(1.00f, 0.98f, 0.90f, 0.99f);
             else
-                bg.color = new Color(0.88f, 0.84f, 0.78f, 0.92f);
+                bg.color = new Color(0.94f, 0.90f, 0.84f, 0.95f);
+
+            if (isActive)
+            {
+                var activeOutline = cardGo.AddComponent<Outline>();
+                activeOutline.effectDistance = new Vector2(1.6f, -1.6f);
+                activeOutline.effectColor = ObsidianTheme.AccentGold;
+            }
 
             var le = cardGo.AddComponent<LayoutElement>();
             le.flexibleWidth = 1f;
@@ -130,9 +137,9 @@ namespace Zindan.UI
 
             var nameTxt = CreateTmp(
                 topRow.transform,
-                $"{c.Name.ToUpperInvariant()}{statusTag}\n<size=10><color=#B2A28A>{c.Title}</color></size>",
+                $"{c.Name.ToUpperInvariant()}{statusTag}\n<size=10><color=#3B2B1E>{c.Title}</color></size>",
                 12.5f,
-                isActive ? ObsidianTheme.AccentGold : ObsidianTheme.TextPrimary,
+                isActive ? ObsidianTheme.HeadingAccent : ObsidianTheme.TextPrimary,
                 FontStyles.Bold);
             nameTxt.richText = true;
             nameTxt.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
@@ -172,7 +179,7 @@ namespace Zindan.UI
                 Stretch(frameImg.rectTransform);
             }
 
-            var hpText = CreateTmp(hpBarBg.transform, $"{c.Hp}/{c.MaxHp}", 10, ObsidianTheme.TextPrimary, FontStyles.Bold, TextAlignmentOptions.Center);
+            var hpText = CreateTmp(hpBarBg.transform, $"{c.Hp}/{c.MaxHp}", 10, ObsidianTheme.TextOnDark, FontStyles.Bold, TextAlignmentOptions.Center);
             Stretch(hpText.rectTransform);
 
             // Row 3: Carved Bone d6 Pip Dice + Compact Utility Pill
@@ -309,7 +316,7 @@ namespace Zindan.UI
                     badgeGo.transform,
                     badge,
                     8.5f,
-                    isLocked ? ObsidianTheme.StatusLocked : isPoison ? ObsidianTheme.StatusPoison : ObsidianTheme.AccentGold,
+                    isLocked ? new Color(0.220f, 0.741f, 0.973f, 1f) : isPoison ? new Color(0.639f, 0.902f, 0.208f, 1f) : new Color(0.941f, 0.776f, 0.431f, 1f),
                     FontStyles.Bold,
                     TextAlignmentOptions.Center);
                 Stretch(bTxt.rectTransform);

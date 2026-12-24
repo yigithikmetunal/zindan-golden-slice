@@ -289,7 +289,7 @@ namespace Zindan.Editor
             clkFill.raycastTarget = false;
             Stretch(clkFill.rectTransform);
 
-            var clkText = CreateTmp(clockPanel.transform, "ŞÜPHE VE BASKIN\n<size=18><color=#D4A853>0 / 4</color></size>", 11.5f, ObsidianTheme.TextPrimary, FontStyles.Bold, TextAlignmentOptions.MidlineLeft, crispFont);
+            var clkText = CreateTmp(clockPanel.transform, "ŞÜPHE VE BASKIN\n<size=18><color=#6E1419>0 / 4</color></size>", 11.5f, ObsidianTheme.TextPrimary, FontStyles.Bold, TextAlignmentOptions.MidlineLeft, crispFont);
             clkText.richText = true;
             clkText.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
 
@@ -351,20 +351,20 @@ namespace Zindan.Editor
             sLe.preferredHeight = 38f;
             sLe.flexibleWidth = 0f;
 
-            var speakerText = CreateTmp(hdrRow.transform, "SOREN\n<size=10><color=#B2A28A>Yaralı Kaçak Büyücü Çırağı</color></size>", 14, ObsidianTheme.AccentGold, FontStyles.Bold, TextAlignmentOptions.MidlineLeft, crispFont);
+            var speakerText = CreateTmp(hdrRow.transform, "SOREN\n<size=11><color=#3B2B1E>Yaralı Kaçak Büyücü Çırağı</color></size>", 14.5f, ObsidianTheme.HeadingAccent, FontStyles.Bold, TextAlignmentOptions.MidlineLeft, crispFont);
             speakerText.richText = true;
             speakerText.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
 
-            // Gilded Divider Hairline
-            var divGo = CreateSolidPanel(storyPanel.transform, "GoldDivider", new Color(0.831f, 0.659f, 0.325f, 0.45f));
+            // Dark Antique Bronze Divider Hairline
+            var divGo = CreateSolidPanel(storyPanel.transform, "GoldDivider", new Color(0.36f, 0.24f, 0.12f, 0.55f));
             divGo.GetComponent<Image>().raycastTarget = false;
             divGo.AddComponent<LayoutElement>().minHeight = 2f;
 
-            var titleText = CreateTmp(storyPanel.transform, "Perde 1 — Kül Gecesi", 18.5f, ObsidianTheme.TextPrimary, FontStyles.Bold, TextAlignmentOptions.MidlineLeft, crispFont);
+            var titleText = CreateTmp(storyPanel.transform, "Perde 1 — Kül Gecesi", 19, ObsidianTheme.TextPrimary, FontStyles.Bold, TextAlignmentOptions.MidlineLeft, crispFont);
             titleText.textWrappingMode = TextWrappingModes.Normal;
             titleText.gameObject.AddComponent<LayoutElement>().minHeight = 28f;
 
-            var bodyText = CreateTmp(storyPanel.transform, "", 13.5f, ObsidianTheme.TextPrimary, FontStyles.Normal, TextAlignmentOptions.TopLeft, crispFont);
+            var bodyText = CreateTmp(storyPanel.transform, "", 15, ObsidianTheme.TextPrimary, FontStyles.Normal, TextAlignmentOptions.TopLeft, crispFont);
             bodyText.textWrappingMode = TextWrappingModes.Normal;
             bodyText.richText = true;
             bodyText.lineSpacing = 4f;
@@ -380,7 +380,7 @@ namespace Zindan.Editor
             chVlg.childForceExpandHeight = false;
             choicesRoot.AddComponent<LayoutElement>().flexibleHeight = 1f;
 
-            var footDiv = CreateSolidPanel(storyPanel.transform, "FooterDivider", new Color(0.831f, 0.659f, 0.325f, 0.25f));
+            var footDiv = CreateSolidPanel(storyPanel.transform, "FooterDivider", new Color(0.36f, 0.24f, 0.12f, 0.35f));
             footDiv.GetComponent<Image>().raycastTarget = false;
             footDiv.AddComponent<LayoutElement>().minHeight = 1f;
 
@@ -432,7 +432,7 @@ namespace Zindan.Editor
             acVlg.childForceExpandHeight = false;
             acVlg.childAlignment = TextAnchor.MiddleCenter;
 
-            var aTitle = CreateTmp(assistCard.transform, "KRİTİK ZAR • 1d20", 15, ObsidianTheme.AccentGold, FontStyles.Bold, TextAlignmentOptions.Center, crispFont);
+            var aTitle = CreateTmp(assistCard.transform, "KRİTİK ZAR • 1d20", 15, ObsidianTheme.HeadingAccent, FontStyles.Bold, TextAlignmentOptions.Center, crispFont);
 
             // Faceted d20 Medallion holding the roll numeral
             var medContainer = new GameObject("D20MedallionContainer");
@@ -451,7 +451,7 @@ namespace Zindan.Editor
             medImg.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
             medImg.rectTransform.sizeDelta = new Vector2(114f, 114f);
 
-            var aDieVal = CreateTmp(medContainer.transform, "20", 48, ObsidianTheme.TextPrimary, FontStyles.Bold, TextAlignmentOptions.Center, crispFont);
+            var aDieVal = CreateTmp(medContainer.transform, "20", 48, ObsidianTheme.TextOnDark, FontStyles.Bold, TextAlignmentOptions.Center, crispFont);
             Stretch(aDieVal.rectTransform);
 
             var aMath = CreateTmp(assistCard.transform, "", 14, ObsidianTheme.TextMuted, FontStyles.Normal, TextAlignmentOptions.Center, crispFont);
@@ -472,7 +472,7 @@ namespace Zindan.Editor
             barFill.fillMethod = Image.FillMethod.Horizontal;
             Stretch(barFill.rectTransform);
 
-            var cdLabel = CreateTmp(assistSection.transform, "ARKADAŞ YARDIMI — 4.0 sn", 13, ObsidianTheme.AccentGold, FontStyles.Bold, TextAlignmentOptions.Center, crispFont);
+            var cdLabel = CreateTmp(assistSection.transform, "ARKADAŞ YARDIMI — 4.0 sn", 13, ObsidianTheme.HeadingAccent, FontStyles.Bold, TextAlignmentOptions.Center, crispFont);
             var assistBtnRow = CreateHBox(assistSection.transform, "AssistButtonsRow", 44f, 8f);
             assistBtnRow.GetComponent<HorizontalLayoutGroup>().childAlignment = TextAnchor.MiddleCenter;
 
@@ -524,8 +524,8 @@ namespace Zindan.Editor
             ssLe.preferredWidth = 52f;
             ssLe.preferredHeight = 52f;
 
-            var sTitle = CreateTmp(sumCard.transform, "KÜL GECESİ SONA ERDİ", 21, ObsidianTheme.AccentGold, FontStyles.Bold, TextAlignmentOptions.Center, crispFont);
-            var sDiv = CreateSolidPanel(sumCard.transform, "SumDivider", new Color(0.831f, 0.659f, 0.325f, 0.45f));
+            var sTitle = CreateTmp(sumCard.transform, "KÜL GECESİ SONA ERDİ", 21, ObsidianTheme.HeadingAccent, FontStyles.Bold, TextAlignmentOptions.Center, crispFont);
+            var sDiv = CreateSolidPanel(sumCard.transform, "SumDivider", new Color(0.36f, 0.24f, 0.12f, 0.55f));
             sDiv.AddComponent<LayoutElement>().minHeight = 2f;
             var sEpilogue = CreateTmp(sumCard.transform, "", 14.5f, ObsidianTheme.TextPrimary, FontStyles.Normal, TextAlignmentOptions.TopLeft, crispFont);
             sEpilogue.textWrappingMode = TextWrappingModes.Normal;

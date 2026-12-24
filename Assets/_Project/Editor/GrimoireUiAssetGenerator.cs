@@ -81,11 +81,11 @@ namespace Zindan.Editor
         private static Sprite GenerateCharredParchment(string path, int w, int h, int border, bool ornateCorners)
         {
             var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
-            Color baseLight = Hex("#261D17");
-            Color baseDark = Hex("#15100E");
-            Color sootEdge = Hex("#090605");
-            Color emberTint = Hex("#4B2816");
-            Color gold = Hex("#D4A853");
+            Color baseLight = Hex("#E5D3AF");
+            Color baseDark = Hex("#C9AE7E");
+            Color sootEdge = Hex("#1C1009");
+            Color emberTint = Hex("#7A4522");
+            Color gold = Hex("#5C3D1E");
 
             float seedX = ornateCorners ? 11.3f : 43.7f;
             float seedY = ornateCorners ? 27.1f : 19.4f;
@@ -167,10 +167,10 @@ namespace Zindan.Editor
         private static Sprite GenerateButtonBanner(string path, int w, int h)
         {
             var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
-            Color topCol = Hex("#2B211A");
-            Color botCol = Hex("#19130F");
-            Color edgeDark = Hex("#0B0807");
-            Color gold = Hex("#D4A853");
+            Color topCol = Hex("#DEC89E");
+            Color botCol = Hex("#C2A574");
+            Color edgeDark = Hex("#4B2E19");
+            Color gold = Hex("#63421E");
 
             for (int y = 0; y < h; y++)
             {
@@ -218,9 +218,9 @@ namespace Zindan.Editor
         private static Sprite GenerateSlimPill(string path, int w, int h)
         {
             var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
-            Color fillTop = Hex("#261D17");
-            Color fillBot = Hex("#15100D");
-            Color gold = Hex("#D4A853");
+            Color fillTop = Hex("#DFC9A0");
+            Color fillBot = Hex("#C3A676");
+            Color gold = Hex("#5C3D1E");
 
             for (int y = 0; y < h; y++)
             {

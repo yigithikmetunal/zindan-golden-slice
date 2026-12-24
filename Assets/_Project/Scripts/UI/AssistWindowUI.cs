@@ -54,6 +54,7 @@ namespace Zindan.UI
             {
                 skipOrContinueButton.onClick.AddListener(HandleSkipOrContinue);
             }
+            if (countdownLabel != null) countdownLabel.color = ObsidianTheme.HeadingAccent;
             if (modalRoot != null) modalRoot.SetActive(false);
         }
 
@@ -100,6 +101,7 @@ namespace Zindan.UI
                 StopCoroutine(_activeRoutine);
                 _activeRoutine = null;
             }
+            if (countdownLabel != null) countdownLabel.color = ObsidianTheme.HeadingAccent;
             if (modalRoot != null) modalRoot.SetActive(false);
         }
 
@@ -170,7 +172,11 @@ namespace Zindan.UI
 
         private void UpdateRollReadout(PendingRollState roll)
         {
-            if (dieValueText != null) dieValueText.text = roll.RawRoll.ToString();
+            if (dieValueText != null)
+            {
+                dieValueText.color = ObsidianTheme.TextOnDark;
+                dieValueText.text = roll.RawRoll.ToString();
+            }
 
             string selfStr = roll.SelfForesightBonus > 0 ? $" +Öngörü({roll.SelfForesightBonus})" : string.Empty;
             string assistStr = roll.AssistBonus > 0 ? $" +Assist({roll.AssistBonus})" : string.Empty;
@@ -230,9 +236,9 @@ namespace Zindan.UI
                         bg.type = Image.Type.Sliced;
                     }
                     bg.color = rescues
-                        ? new Color(0.68f, 1.00f, 0.72f, 0.98f)
+                        ? new Color(0.84f, 0.96f, 0.84f, 0.98f)
                         : die.Status == ForesightDieStatus.Poisoned
-                            ? new Color(0.84f, 0.98f, 0.56f, 0.96f)
+                            ? new Color(0.90f, 0.96f, 0.78f, 0.96f)
                             : ObsidianTheme.ParchmentTint;
 
                     var hlg = go.AddComponent<HorizontalLayoutGroup>();
