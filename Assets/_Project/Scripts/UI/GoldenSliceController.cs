@@ -10,30 +10,34 @@ using Zindan.Stage;
 namespace Zindan.UI
 {
     /// <summary>
-    /// End-to-end Golden Slice ("Kül Gecesi — Altın Kadeh Hanı") session coordinator using crisp TextMeshProUGUI.
-    /// Executes every action through JSON-serializable IGameCommand + CommandProcessor,
-    /// supporting both Solo and 4-Player Hotseat play modes cleanly.
+    /// End-to-end Golden Slice session coordinator with the Tabletop Grimoire interface:
+    /// compact top-left threat dial, slim top-right utility pills (Solo/Hotseat, Fast Roll, Stance cycler),
+    /// right-side charred parchment story/vote page with wax-sealed choice banners,
+    /// and bottom-left 4-hero carved-bone dice dock.
     /// </summary>
     public sealed class GoldenSliceController : MonoBehaviour
     {
-        [Header("Stage & Audio")]
+        [Header("Stage, Audio & UI Sprites")]
         [SerializeField] private NpcStagePresenter npcPresenter;
         [SerializeField] private GameJuiceController juiceController;
         [SerializeField] private GoldenSliceAudioManager audioManager;
+        [SerializeField] private GrimoireUiSprites uiSprites;
 
-        [Header("Top-Left HUD (Threat Clock + Controls)")]
+        [Header("Top-Left Threat Clock & Top-Right Slim Pills")]
         [SerializeField] private Image clockRadialFill;
         [SerializeField] private TextMeshProUGUI clockValueText;
         [SerializeField] private Button modeToggleButton;
         [SerializeField] private TextMeshProUGUI modeToggleLabel;
         [SerializeField] private Button fastRollToggleButton;
         [SerializeField] private TextMeshProUGUI fastRollToggleLabel;
+        [SerializeField] private Button stanceCycleButton;
+        [SerializeField] private TextMeshProUGUI stanceCycleLabel;
         [SerializeField] private Button stanceAggressiveBtn;
         [SerializeField] private Button stanceBalancedBtn;
         [SerializeField] private Button stanceDefensiveBtn;
         [SerializeField] private TextMeshProUGUI stanceStatusText;
 
-        [Header("Center-Bottom Story & Vote Panel")]
+        [Header("Right-Side Grimoire Story & Vote Page")]
         [SerializeField] private TextMeshProUGUI speakerHeaderText;
         [SerializeField] private TextMeshProUGUI sceneTitleText;
         [SerializeField] private TextMeshProUGUI narrativeBodyText;
@@ -55,6 +59,7 @@ namespace Zindan.UI
         private void Awake()
         {
             _rng = new SystemRandomProvider();
+            if (uiSprites == null) uiSprites = GrimoireUiSprites.LoadDefault();
             ApplyFontsToSceneLabels();
             LoadScenario();
             WireButtonsAndEvents();
@@ -70,6 +75,7 @@ namespace Zindan.UI
             ObsidianTheme.ApplyCrispFont(clockValueText);
             ObsidianTheme.ApplyCrispFont(modeToggleLabel);
             ObsidianTheme.ApplyCrispFont(fastRollToggleLabel);
+            ObsidianTheme.ApplyCrispFont(stanceCycleLabel);
             ObsidianTheme.ApplyCrispFont(stanceStatusText);
             ObsidianTheme.ApplyCrispFont(speakerHeaderText);
             ObsidianTheme.ApplyCrispFont(sceneTitleText);
@@ -132,6 +138,22 @@ namespace Zindan.UI
                 });
             }
 
+            if (stanceCycleButton != null)
+            {
+                stanceCycleButton.onClick.AddListener(() =>
+                {
+                    if (_state == null) return;
+                    var actor = _state.GetCharacter(_selectedActorId) ?? _state.ActiveCharacter;
+                    if (actor == null) return;
+                    CombatStance next = actor.Stance == CombatStance.Balanced
+                        ? CombatStance.Aggressive
+                        : actor.Stance == CombatStance.Aggressive
+                            ? CombatStance.Defensive
+                            : CombatStance.Balanced;
+                    RunCommand(new SetStanceCommand { ActorId = actor.Id, Stance = next });
+                });
+            }
+
             if (stanceAggressiveBtn != null) stanceAggressiveBtn.onClick.AddListener(() => RunCommand(new SetStanceCommand { ActorId = _selectedActorId, Stance = CombatStance.Aggressive }));
             if (stanceBalancedBtn != null) stanceBalancedBtn.onClick.AddListener(() => RunCommand(new SetStanceCommand { ActorId = _selectedActorId, Stance = CombatStance.Balanced }));
             if (stanceDefensiveBtn != null) stanceDefensiveBtn.onClick.AddListener(() => RunCommand(new SetStanceCommand { ActorId = _selectedActorId, Stance = CombatStance.Defensive }));
@@ -170,7 +192,7 @@ namespace Zindan.UI
                     var res = RunCommand(new AssistRollCommand { ActorId = helperId, DieId = dieId });
                     if (res.Success)
                     {
-                        Vector2 from = partyStripUI != null ? partyStripUI.GetCharacterScreenPosition(helperId) : new Vector2(Screen.width * 0.5f, 90f);
+                        Vector2 from = partyStripUI != null ? partyStripUI.GetCharacterScreenPosition(helperId) : new Vector2(Screen.width * 0.3f, 90f);
                         Vector2 to = assistWindowUI.DieScreenPosition;
                         juiceController?.PlayAssistJuice(from, to);
                         assistWindowUI.RefreshAfterAssist(_state, _state.PendingRoll);
@@ -303,10 +325,10 @@ namespace Zindan.UI
                 clockRadialFill.color = clk.CurrentSegments >= 3 ? ObsidianTheme.StatusThreat : ObsidianTheme.AccentCrimson;
             }
             if (clockValueText != null)
-                clockValueText.text = $"{clk.Name.ToUpperInvariant()}\n{clk.CurrentSegments} / {clk.TotalSegments}";
+                clockValueText.text = $"{clk.Name.ToUpperInvariant()}\n<size=18><color=#D4A853>{clk.CurrentSegments} / {clk.TotalSegments}</color></size>";
 
             if (modeToggleLabel != null)
-                modeToggleLabel.text = _state.PlayMode == GamePlayMode.Solo ? "Mod: SOLO (1 Oyuncu)" : "Mod: HOTSEAT (4 Arkadaş)";
+                modeToggleLabel.text = _state.PlayMode == GamePlayMode.Solo ? "Mod: SOLO" : "Mod: HOTSEAT";
 
             if (fastRollToggleLabel != null)
             {
@@ -315,13 +337,23 @@ namespace Zindan.UI
             }
 
             var actor = _state.GetCharacter(_selectedActorId) ?? _state.ActiveCharacter;
-            if (stanceStatusText != null && actor != null)
+            if (actor != null)
             {
-                stanceStatusText.text = actor.Stance == CombatStance.Aggressive
-                    ? $"Duruş ({actor.Name}): SALDIRGAN (13+ Tam, +2 Hasar, ≤9: 1.5× Hasar)"
-                    : actor.Stance == CombatStance.Defensive
-                        ? $"Duruş ({actor.Name}): SAVUNMACI (10–14 Saat İlerlemez, -2 Hasar)"
-                        : $"Duruş ({actor.Name}): DENGELİ (15+ Tam / 10–14 Bedelli / ≤9 Fail)";
+                string shortStance = actor.Stance == CombatStance.Aggressive ? "SALDIRGAN"
+                    : actor.Stance == CombatStance.Defensive ? "SAVUNMACI"
+                    : "DENGELİ";
+
+                if (stanceCycleLabel != null)
+                    stanceCycleLabel.text = $"Duruş: {shortStance}";
+
+                if (stanceStatusText != null)
+                {
+                    stanceStatusText.text = actor.Stance == CombatStance.Aggressive
+                        ? $"{actor.Name}: 13+ Tam, +2 Hasar, ≤9: 1.5× Hasar"
+                        : actor.Stance == CombatStance.Defensive
+                            ? $"{actor.Name}: 10–14 Saat İlerlemez, -2 Hasar"
+                            : $"{actor.Name}: 15+ Tam / 10–14 Bedelli / ≤9 Fail";
+                }
             }
         }
 
@@ -330,22 +362,22 @@ namespace Zindan.UI
             if (scene == null) return;
 
             if (speakerHeaderText != null)
-                speakerHeaderText.text = $"{scene.SpeakerName.ToUpperInvariant()}  —  {scene.SpeakerRole}";
+                speakerHeaderText.text = $"{scene.SpeakerName.ToUpperInvariant()}\n<size=10><color=#B2A28A>{scene.SpeakerRole}</color></size>";
             if (sceneTitleText != null)
                 sceneTitleText.text = scene.Title;
 
             string votePrompt = scene.SceneType == "GroupVote"
-                ? $"\n\n<color=#C89B3C>[OYLAMA SIRASI: {_state.Characters[Mathf.Clamp(_hotseatVoterIndex, 0, _state.Characters.Count - 1)].Name} ({_state.Votes.Count}/4 oy verildi)]</color>"
+                ? $"\n\n<color=#D4A853>◈ OYLAMA SIRASI: {_state.Characters[Mathf.Clamp(_hotseatVoterIndex, 0, _state.Characters.Count - 1)].Name} ({_state.Votes.Count}/4 oy verildi)</color>"
                 : string.Empty;
 
             if (narrativeBodyText != null)
-                narrativeBodyText.text = $"{scene.Atmosphere}\n\n{scene.Dilemma}{votePrompt}";
+                narrativeBodyText.text = $"{scene.Atmosphere}\n\n<color=#E6D7BA><i>{scene.Dilemma}</i></color>{votePrompt}";
 
             if (statusLogText != null)
             {
                 statusLogText.text = _state.EventLog.Count > 0
-                    ? "Son Olay: " + _state.EventLog[_state.EventLog.Count - 1]
-                    : "İpucu: Alt şeritten bir kahramanın Öngörü Zarını seçip d20 atışına takviye yapabilirsin.";
+                    ? "« " + _state.EventLog[_state.EventLog.Count - 1] + " »"
+                    : "« Alt şeritten bir kahramanın kemik Öngörü Zarını seçip d20 atışına takviye yapabilirsin. »";
             }
 
             if (choicesContainer == null) return;
@@ -360,39 +392,103 @@ namespace Zindan.UI
 
         private void CreateChoiceButton(GoldenSliceSceneData scene, GoldenSliceChoiceData choice)
         {
+            bool isImportant = choice.IsClutchCheck || scene.SceneType == "GroupVote";
+
             var go = new GameObject("Choice_" + choice.Id);
             go.transform.SetParent(choicesContainer, false);
+            var rect = go.AddComponent<RectTransform>();
+            rect.localScale = Vector3.one;
 
             var bg = go.AddComponent<Image>();
-            bg.color = choice.IsClutchCheck ? new Color(0.20f, 0.08f, 0.10f, 0.96f) : ObsidianTheme.BgElevated;
+            if (uiSprites != null && uiSprites.buttonBanner != null)
+            {
+                bg.sprite = uiSprites.buttonBanner;
+                bg.type = Image.Type.Sliced;
+            }
+            bg.color = choice.IsClutchCheck
+                ? new Color(1.00f, 0.72f, 0.68f, 0.98f)
+                : ObsidianTheme.ParchmentTint;
 
-            var outl = go.AddComponent<Outline>();
-            outl.effectDistance = new Vector2(1.4f, -1.4f);
-            outl.effectColor = choice.IsClutchCheck ? ObsidianTheme.AccentCrimson : ObsidianTheme.AccentGold;
+            var hlg = go.AddComponent<HorizontalLayoutGroup>();
+            hlg.padding = new RectOffset(14, 14, 8, 8);
+            hlg.spacing = 10f;
+            hlg.childControlHeight = true;
+            hlg.childControlWidth = true;
+            hlg.childForceExpandWidth = false;
+            hlg.childAlignment = TextAnchor.MiddleLeft;
 
             var le = go.AddComponent<LayoutElement>();
-            le.minHeight = 48f;
+            le.minHeight = 64f;
 
             var btn = go.AddComponent<Button>();
             btn.onClick.AddListener(() => HandleChoiceClicked(scene, choice));
 
+            var fx = go.AddComponent<GrimoireButtonFX>();
+            fx.CaptureCurrentAsBase();
+
+            // Left Marker: Sculpted crimson Wax Seal on Clutch/Vote choices, antique gold diamond on others
+            if (isImportant && uiSprites != null && uiSprites.waxSeal != null)
+            {
+                var sealGo = new GameObject("WaxSeal");
+                sealGo.transform.SetParent(go.transform, false);
+                var sealImg = sealGo.AddComponent<Image>();
+                sealImg.sprite = uiSprites.waxSeal;
+                sealImg.preserveAspect = true;
+                sealImg.raycastTarget = false;
+                var sLe = sealGo.AddComponent<LayoutElement>();
+                sLe.preferredWidth = 28f;
+                sLe.preferredHeight = 28f;
+                sLe.flexibleWidth = 0f;
+            }
+            else
+            {
+                var bulletGo = new GameObject("Bullet");
+                bulletGo.transform.SetParent(go.transform, false);
+                var bTxt = bulletGo.AddComponent<TextMeshProUGUI>();
+                ObsidianTheme.ApplyCrispFont(bTxt);
+                bTxt.text = "◈";
+                bTxt.fontSize = 15;
+                bTxt.color = ObsidianTheme.AccentGold;
+                bTxt.alignment = TextAlignmentOptions.Center;
+                bTxt.raycastTarget = false;
+                var bLe = bulletGo.AddComponent<LayoutElement>();
+                bLe.preferredWidth = 18f;
+                bLe.flexibleWidth = 0f;
+            }
+
+            // Middle: Choice title + sepia description
             var txtGo = new GameObject("Label");
             txtGo.transform.SetParent(go.transform, false);
             var txt = txtGo.AddComponent<TextMeshProUGUI>();
             ObsidianTheme.ApplyCrispFont(txt);
-            txt.fontSize = 15;
+            txt.fontSize = 13.5f;
             txt.fontStyle = FontStyles.Bold;
             txt.color = ObsidianTheme.TextPrimary;
             txt.alignment = TextAlignmentOptions.MidlineLeft;
-            txt.text = $"{choice.Label}\n<size=12><color=#9A9386>{choice.Description}</color></size>";
+            txt.textWrappingMode = TextWrappingModes.Normal;
             txt.richText = true;
+            txt.text = $"{choice.Label}\n<size=11><color=#B2A28A>{choice.Description}</color></size>";
             txt.raycastTarget = false;
+            txt.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
 
-            var rt = txt.rectTransform;
-            rt.anchorMin = Vector2.zero;
-            rt.anchorMax = Vector2.one;
-            rt.offsetMin = new Vector2(14f, 6f);
-            rt.offsetMax = new Vector2(-14f, -6f);
+            // Right: Compact DC / Tag badge
+            if (choice.Dc > 0)
+            {
+                var dcGo = new GameObject("DcTag");
+                dcGo.transform.SetParent(go.transform, false);
+                var dcTxt = dcGo.AddComponent<TextMeshProUGUI>();
+                ObsidianTheme.ApplyCrispFont(dcTxt);
+                dcTxt.fontSize = 11.5f;
+                dcTxt.fontStyle = FontStyles.Bold;
+                dcTxt.color = choice.IsClutchCheck ? ObsidianTheme.StatusThreat : ObsidianTheme.AccentGold;
+                dcTxt.alignment = TextAlignmentOptions.MidlineRight;
+                dcTxt.text = $"{choice.Dc}+\n<size=9>TAM</size>";
+                dcTxt.richText = true;
+                dcTxt.raycastTarget = false;
+                var dcLe = dcGo.AddComponent<LayoutElement>();
+                dcLe.preferredWidth = 38f;
+                dcLe.flexibleWidth = 0f;
+            }
         }
     }
 }

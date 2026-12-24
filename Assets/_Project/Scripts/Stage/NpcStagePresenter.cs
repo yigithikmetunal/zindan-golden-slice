@@ -16,7 +16,7 @@ namespace Zindan.Stage
         [SerializeField] private Sprite alaricSprite;
         [SerializeField] private Light2D npcFocusLight;
         [SerializeField] private float focusLightActiveIntensity = 0.80f;
-        [SerializeField] private Vector3 restingLocalPosition = new Vector3(0f, -0.45f, 0f);
+        [SerializeField] private Vector3 restingLocalPosition = new Vector3(-2.1f, -0.35f, 0f);
         [SerializeField] private float breathingAmplitude = 0.012f;
         [SerializeField] private float breathingSpeed = 1.65f;
 

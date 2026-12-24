@@ -8,7 +8,8 @@ using Zindan.Core;
 namespace Zindan.UI
 {
     /// <summary>
-    /// Centered D20 Roll Modal + 4-Second Live Ally Assist Rescue Window using crisp TextMeshProUGUI.
+    /// Centered Grimoire D20 Roll Folio + 4-Second Live Ally Assist Rescue Window:
+    /// uses textured vellum banners, carved bone d6 pip icons, and hover FX.
     /// </summary>
     public sealed class AssistWindowUI : MonoBehaviour
     {
@@ -16,6 +17,7 @@ namespace Zindan.UI
 
         [SerializeField] private GameObject modalRoot;
         [SerializeField] private Outline cardOutline;
+        [SerializeField] private Image medallionImage;
         [SerializeField] private TextMeshProUGUI titleText;
         [SerializeField] private TextMeshProUGUI dieValueText;
         [SerializeField] private TextMeshProUGUI mathBreakdownText;
@@ -26,6 +28,7 @@ namespace Zindan.UI
         [SerializeField] private Transform assistButtonsRoot;
         [SerializeField] private Button skipOrContinueButton;
         [SerializeField] private TextMeshProUGUI skipOrContinueLabel;
+        [SerializeField] private GrimoireUiSprites uiSprites;
 
         private Coroutine _activeRoutine;
         private bool _windowActive;
@@ -39,6 +42,7 @@ namespace Zindan.UI
 
         private void Awake()
         {
+            if (uiSprites == null) uiSprites = GrimoireUiSprites.LoadDefault();
             ObsidianTheme.ApplyCrispFont(titleText);
             ObsidianTheme.ApplyCrispFont(dieValueText);
             ObsidianTheme.ApplyCrispFont(mathBreakdownText);
@@ -56,6 +60,8 @@ namespace Zindan.UI
         public void ShowRoll(PartyState state, PendingRollState roll)
         {
             if (modalRoot == null || roll == null) return;
+            if (uiSprites == null) uiSprites = GrimoireUiSprites.LoadDefault();
+
             modalRoot.SetActive(true);
             if (assistSectionRoot != null) assistSectionRoot.SetActive(false);
 
@@ -112,8 +118,14 @@ namespace Zindan.UI
                     tick = 0f;
                     if (dieValueText != null) dieValueText.text = UnityEngine.Random.Range(1, 21).ToString();
                 }
+                if (medallionImage != null)
+                {
+                    medallionImage.rectTransform.Rotate(0f, 0f, -380f * Time.unscaledDeltaTime);
+                }
                 yield return null;
             }
+
+            if (medallionImage != null) medallionImage.rectTransform.localRotation = Quaternion.identity;
 
             UpdateRollReadout(roll);
             if (skipOrContinueButton != null) skipOrContinueButton.interactable = true;
@@ -172,6 +184,7 @@ namespace Zindan.UI
                 : ObsidianTheme.StatusThreat;
 
             if (cardOutline != null) cardOutline.effectColor = col;
+            if (medallionImage != null) medallionImage.color = Color.Lerp(Color.white, col, 0.25f);
             if (verdictText != null)
             {
                 verdictText.color = col;
@@ -208,35 +221,63 @@ namespace Zindan.UI
 
                     var go = new GameObject("AssistBtn_" + hid + "_" + did);
                     go.transform.SetParent(assistButtonsRoot, false);
-                    var bg = go.AddComponent<Image>();
-                    bg.color = rescues ? new Color(0.16f, 0.25f, 0.16f, 0.96f) : ObsidianTheme.BgElevated;
+                    go.transform.localScale = Vector3.one;
 
-                    var outl = go.AddComponent<Outline>();
-                    outl.effectDistance = new Vector2(1.4f, -1.4f);
-                    outl.effectColor = rescues ? ObsidianTheme.StatusFull : ObsidianTheme.AccentGold;
+                    var bg = go.AddComponent<Image>();
+                    if (uiSprites != null && uiSprites.buttonBanner != null)
+                    {
+                        bg.sprite = uiSprites.buttonBanner;
+                        bg.type = Image.Type.Sliced;
+                    }
+                    bg.color = rescues
+                        ? new Color(0.68f, 1.00f, 0.72f, 0.98f)
+                        : die.Status == ForesightDieStatus.Poisoned
+                            ? new Color(0.84f, 0.98f, 0.56f, 0.96f)
+                            : ObsidianTheme.ParchmentTint;
+
+                    var hlg = go.AddComponent<HorizontalLayoutGroup>();
+                    hlg.padding = new RectOffset(10, 10, 4, 4);
+                    hlg.spacing = 6f;
+                    hlg.childControlHeight = false;
+                    hlg.childControlWidth = false;
+                    hlg.childAlignment = TextAnchor.MiddleCenter;
 
                     var le = go.AddComponent<LayoutElement>();
-                    le.minHeight = 38f;
-                    le.preferredWidth = 185f;
+                    le.minHeight = 40f;
+                    le.preferredWidth = 192f;
 
                     var btn = go.AddComponent<Button>();
                     btn.onClick.AddListener(() => OnAssistDieClicked?.Invoke(hid, did));
+
+                    var fx = go.AddComponent<GrimoireButtonFX>();
+                    fx.CaptureCurrentAsBase();
+
+                    // Carved bone d6 pip icon
+                    Sprite face = uiSprites != null ? uiSprites.GetD6Face(die.Value) : null;
+                    if (face != null)
+                    {
+                        var iconGo = new GameObject("D6Icon");
+                        iconGo.transform.SetParent(go.transform, false);
+                        var iconImg = iconGo.AddComponent<Image>();
+                        iconImg.sprite = face;
+                        iconImg.preserveAspect = true;
+                        iconImg.raycastTarget = false;
+                        iconImg.rectTransform.sizeDelta = new Vector2(26f, 26f);
+                        if (die.Status == ForesightDieStatus.Poisoned)
+                            iconImg.color = new Color(0.68f, 0.96f, 0.36f, 1f);
+                    }
 
                     var txtGo = new GameObject("Label");
                     txtGo.transform.SetParent(go.transform, false);
                     var txt = txtGo.AddComponent<TextMeshProUGUI>();
                     ObsidianTheme.ApplyCrispFont(txt);
-                    txt.fontSize = 13;
+                    txt.fontSize = 12;
                     txt.fontStyle = FontStyles.Bold;
                     txt.color = ObsidianTheme.TextPrimary;
-                    txt.alignment = TextAlignmentOptions.Center;
+                    txt.alignment = TextAlignmentOptions.MidlineLeft;
                     txt.text = label;
                     txt.raycastTarget = false;
-                    var rt = txt.rectTransform;
-                    rt.anchorMin = Vector2.zero;
-                    rt.anchorMax = Vector2.one;
-                    rt.offsetMin = Vector2.zero;
-                    rt.offsetMax = Vector2.zero;
+                    txt.rectTransform.sizeDelta = new Vector2(138f, 30f);
                 }
             }
         }

@@ -16,11 +16,8 @@ namespace Zindan.Editor
     /// <summary>
     /// One-click Golden Slice scene builder:
     /// Tools/Zindan/Build Golden Slice Scene
-    /// - Resolves or creates a persisted Turkish SDF TMP_FontAsset before building any UI.
-    /// - Enforces crisp Bilinear / CompressedHQ / maxTextureSize>=2048 / mipmap=false TextureImporter settings
-    ///   on all 5 real art PNGs (Tavern_BG, Tavern_Mid, Tavern_FG, NPC_Alaric, NPC_Soren).
-    /// - Configures URP-safe soft radial glow particles with matching TwoConstants velocity curves on all 3 axes.
-    /// - Builds and saves Assets/_Project/Scenes/GoldenSlice_KulGecesi.unity cleanly.
+    /// Builds the 2.5D Altın Kadeh Hanı stage with real PNG art, URP 2D lights, soft-glow particles,
+    /// persisted Turkish TMP font, and the spacious Tabletop Grimoire UI layout leaving >70% of the stage open.
     /// </summary>
     public static class GoldenSliceSceneBuilder
     {
@@ -54,7 +51,8 @@ namespace Zindan.Editor
             EnforceUrpCrispRenderScale();
             CleanupStaleLowResPlaceholders();
 
-            // 0. Resolve & persist a valid Turkish SDF TMP_FontAsset BEFORE creating any UI
+            // 0. Generate crisp Tabletop Grimoire UI sprites + resolve Turkish SDF font
+            GrimoireUiSprites grimoireSprites = GrimoireUiAssetGenerator.GenerateAll();
             TMP_FontAsset crispFont = ResolveOrCreateCrispTmpFont();
             ObsidianTheme.SetPreferredFont(crispFont);
 
@@ -74,7 +72,6 @@ namespace Zindan.Editor
             Material litMat = CreateOrLoadLitMaterial();
             Texture2D particleGlowTex = GenerateSoftParticleGlowTexture(ParticleGlowTexPath);
             Material particleMat = CreateOrLoadParticleGlowMaterial(particleGlowTex);
-            Sprite ringSprite = GenerateCrispRadialRingSprite(UiArtDir + "/ui_radial_ring.png");
             Sprite whiteSprite = GenerateSolidSprite(UiArtDir + "/ui_solid.png", Color.white);
 
             AssetDatabase.SaveAssets();
@@ -93,7 +90,7 @@ namespace Zindan.Editor
             camGo.AddComponent<AudioListener>();
             RemovePixelPerfectCameraIfPresent(camGo);
 
-            // 3. 2.5D Living Tavern Stage with Exact Sorting Orders (-10, 0, +5, +10) & ~10% Bleed
+            // 3. 2.5D Living Tavern Stage (-10, 0, +5, +10) with ~10% Bleed
             var stageRoot = new GameObject("AltinKadehStage");
             var parallax = stageRoot.AddComponent<ParallaxStageController>();
 
@@ -104,20 +101,20 @@ namespace Zindan.Editor
             var mgLayer = CreateScaledEnvLayer(stageRoot.transform, "Tavern_Mid", mgSprite, litMat, -0.1f, 0, targetWorldW, targetWorldH);
             var fgLayer = CreateScaledEnvLayer(stageRoot.transform, "Tavern_FG", fgSprite, litMat, -0.3f, 10, targetWorldW, targetWorldH);
 
-            // Clutch dimmer sits between Mid (0) and NPC (+5)
             var dimmerGo = CreateRawSpriteLayer(stageRoot.transform, "ClutchBackdropDimmer", whiteSprite, null, -0.15f, 2, new Vector3(28f, 18f, 1f));
             var dimmerSr = dimmerGo.GetComponent<SpriteRenderer>();
             dimmerSr.color = new Color(0.03f, 0.02f, 0.04f, 0f);
 
-            // NPC Character Layer (Order +5, Parallax 0.55) tucked down so waist hides behind bottom UI while face & parchment stay open
+            // NPC positioned in spacious left-center framing (-2.1, -0.35), completely clear of right Grimoire Page
             var charLayer = new GameObject("NpcCharacterLayer");
             charLayer.transform.SetParent(stageRoot.transform, false);
             charLayer.transform.localPosition = new Vector3(0f, 0f, -0.2f);
 
             var npcGo = new GameObject("NpcPortrait");
             npcGo.transform.SetParent(charLayer.transform, false);
-            npcGo.transform.localPosition = new Vector3(0f, -0.45f, 0f);
-            float npcScale = ComputeUniformHeightScale(sorenSprite, 7.8f);
+            Vector3 npcPos = new Vector3(-2.1f, -0.35f, 0f);
+            npcGo.transform.localPosition = npcPos;
+            float npcScale = ComputeUniformHeightScale(sorenSprite, 8.0f);
             npcGo.transform.localScale = new Vector3(npcScale, npcScale, 1f);
             var npcSr = npcGo.AddComponent<SpriteRenderer>();
             npcSr.sprite = sorenSprite;
@@ -135,7 +132,7 @@ namespace Zindan.Editor
             WireFloat(parallax, "charWeight", 0.55f);
             WireFloat(parallax, "fgWeight", 1.2f);
 
-            // 4. 2D URP Lighting Aligned to Real Tavern_BG Artwork
+            // 4. 2D URP Lighting Aligned to Tavern_BG & NPC Position
             var lightsRoot = new GameObject("Lighting2D");
             lightsRoot.transform.SetParent(stageRoot.transform, false);
 
@@ -172,51 +169,39 @@ namespace Zindan.Editor
 
             var npcLightGo = new GameObject("NpcFocusFillLight2D");
             npcLightGo.transform.SetParent(lightsRoot.transform, false);
-            npcLightGo.transform.localPosition = new Vector3(0f, 1.2f, 0f);
+            npcLightGo.transform.localPosition = new Vector3(-2.1f, 1.3f, 0f);
             var npcLight = npcLightGo.AddComponent<Light2D>();
             npcLight.lightType = Light2D.LightType.Point;
             npcLight.color = HexColor("#FFE0BC");
-            npcLight.intensity = 0.80f;
-            npcLight.pointLightOuterRadius = 7.5f;
-            npcLight.pointLightInnerRadius = 1.8f;
+            npcLight.intensity = 0.85f;
+            npcLight.pointLightOuterRadius = 8.0f;
+            npcLight.pointLightInnerRadius = 2.0f;
 
             Wire(npcPresenter, "portraitRenderer", npcSr);
             Wire(npcPresenter, "sorenSprite", sorenSprite);
             Wire(npcPresenter, "alaricSprite", alaricSprite);
             Wire(npcPresenter, "npcFocusLight", npcLight);
-            WireFloat(npcPresenter, "focusLightActiveIntensity", 0.80f);
-            WireVector3(npcPresenter, "restingLocalPosition", new Vector3(0f, -0.45f, 0f));
+            WireFloat(npcPresenter, "focusLightActiveIntensity", 0.85f);
+            WireVector3(npcPresenter, "restingLocalPosition", npcPos);
 
-            // 5. Two URP-Safe Particle Systems (Fireplace Embers + Subtle Tavern Dust)
+            // 5. Two URP-Safe Particle Systems (Fireplace Embers + Subtle Ash Dust)
             var embersGo = new GameObject("FireplaceEmbersPS");
             embersGo.transform.SetParent(stageRoot.transform, false);
             embersGo.transform.localPosition = new Vector3(6.5f, -2.4f, 0f);
             var emberPs = ConfigureGlowParticles(
-                embersGo,
-                particleMat,
-                HexColor("#FF9E3D"),
-                0.06f, 0.16f,
-                2.2f, 4.0f,
-                16f,
+                embersGo, particleMat, HexColor("#FF9E3D"),
+                0.06f, 0.16f, 2.2f, 4.0f, 16f,
                 new Vector3(3.2f, 2.2f, 1f),
-                new Vector2(-0.22f, 0.14f),
-                new Vector2(0.35f, 1.05f),
-                8);
+                new Vector2(-0.22f, 0.14f), new Vector2(0.35f, 1.05f), 8);
 
             var dustGo = new GameObject("TavernAshDustPS");
             dustGo.transform.SetParent(stageRoot.transform, false);
             dustGo.transform.localPosition = new Vector3(0f, 0.5f, 0f);
             ConfigureGlowParticles(
-                dustGo,
-                particleMat,
-                new Color(0.95f, 0.92f, 0.88f, 0.24f),
-                0.04f, 0.11f,
-                4.5f, 7.5f,
-                14f,
+                dustGo, particleMat, new Color(0.95f, 0.92f, 0.88f, 0.24f),
+                0.04f, 0.11f, 4.5f, 7.5f, 14f,
                 new Vector3(18f, 10f, 1f),
-                new Vector2(-0.15f, 0.15f),
-                new Vector2(-0.12f, 0.08f),
-                8);
+                new Vector2(-0.15f, 0.15f), new Vector2(-0.12f, 0.08f), 8);
 
             // 6. Audio Manager & Game Juice Controller
             var audioGo = new GameObject("GoldenSliceAudioManager");
@@ -230,7 +215,7 @@ namespace Zindan.Editor
             esGo.AddComponent<EventSystem>();
             esGo.AddComponent<StandaloneInputModule>();
 
-            // 8. Obsidian & Crimson Command Desk Canvas (Screen Space - Overlay, 1920x1080, match=0.5)
+            // 8. Spacious Tabletop Grimoire Canvas (1920x1080, Scale With Screen Size, match=0.5)
             var canvasGo = new GameObject("GoldenSliceCanvas");
             canvasGo.transform.localScale = Vector3.one;
             var canvas = canvasGo.AddComponent<Canvas>();
@@ -244,12 +229,12 @@ namespace Zindan.Editor
             canvasGo.AddComponent<GraphicRaycaster>();
 
             // Screen-space crimson vignette & Assist golden beam
-            var vigGo = CreatePanel(canvasGo.transform, "CrimsonVignetteOverlay", new Color(0.72f, 0.14f, 0.16f, 0f));
+            var vigGo = CreateSolidPanel(canvasGo.transform, "CrimsonVignetteOverlay", new Color(0.72f, 0.14f, 0.16f, 0f));
             var vigImg = vigGo.GetComponent<Image>();
             vigImg.raycastTarget = false;
             Stretch(vigGo.GetComponent<RectTransform>());
 
-            var beamGo = CreatePanel(canvasGo.transform, "AssistGoldenBeam", ObsidianTheme.AccentGold);
+            var beamGo = CreateSolidPanel(canvasGo.transform, "AssistGoldenBeam", ObsidianTheme.AccentGold);
             var beamRect = beamGo.GetComponent<RectTransform>();
             beamRect.sizeDelta = new Vector2(120f, 10f);
             var beamImg = beamGo.GetComponent<Image>();
@@ -264,146 +249,213 @@ namespace Zindan.Editor
             Wire(juiceCtrl, "assistBeamRect", beamRect);
             Wire(juiceCtrl, "assistBeamImage", beamImg);
 
-            // ---- TOP-LEFT HUD: Threat Clock [0/4] + Mode/FastRoll + Stances ----
-            var topLeft = CreatePanel(canvasGo.transform, "TopLeftHud", ObsidianTheme.BgSurface, ObsidianTheme.BorderGold);
-            var tlRect = topLeft.GetComponent<RectTransform>();
+            // ---- A. TOP-LEFT COMPACT ENGRAVED THREAT CLOCK (240 x 82) ----
+            var clockPanel = CreateSlicedPanel(canvasGo.transform, "TopLeftClockPanel", grimoireSprites.compactCard, ObsidianTheme.ParchmentTint);
+            var tlRect = clockPanel.GetComponent<RectTransform>();
             tlRect.anchorMin = new Vector2(0f, 1f);
             tlRect.anchorMax = new Vector2(0f, 1f);
             tlRect.pivot = new Vector2(0f, 1f);
-            tlRect.anchoredPosition = new Vector2(20f, -18f);
-            tlRect.sizeDelta = new Vector2(380f, 198f);
-            tlRect.localScale = Vector3.one;
-            var tlVlg = topLeft.AddComponent<VerticalLayoutGroup>();
-            tlVlg.padding = new RectOffset(14, 14, 12, 12);
-            tlVlg.spacing = 8f;
-            tlVlg.childControlHeight = true;
-            tlVlg.childControlWidth = true;
-            tlVlg.childForceExpandHeight = false;
+            tlRect.anchoredPosition = new Vector2(22f, -18f);
+            tlRect.sizeDelta = new Vector2(246f, 82f);
+            var tlHlg = clockPanel.AddComponent<HorizontalLayoutGroup>();
+            tlHlg.padding = new RectOffset(12, 14, 9, 9);
+            tlHlg.spacing = 11f;
+            tlHlg.childControlHeight = true;
+            tlHlg.childControlWidth = true;
+            tlHlg.childForceExpandWidth = false;
+            tlHlg.childAlignment = TextAnchor.MiddleLeft;
 
-            var clkRow = new GameObject("ClockRow");
-            clkRow.transform.SetParent(topLeft.transform, false);
-            var clkRowH = clkRow.AddComponent<HorizontalLayoutGroup>();
-            clkRowH.spacing = 12f;
-            clkRowH.childControlHeight = true;
-            clkRowH.childControlWidth = true;
-            clkRowH.childForceExpandWidth = false;
-            clkRowH.childAlignment = TextAnchor.MiddleLeft;
-            clkRow.AddComponent<LayoutElement>().minHeight = 56f;
+            var dialGo = new GameObject("ClockDialBg");
+            dialGo.transform.SetParent(clockPanel.transform, false);
+            var dialImg = dialGo.AddComponent<Image>();
+            dialImg.sprite = grimoireSprites.clockDial;
+            dialImg.preserveAspect = true;
+            dialImg.raycastTarget = false;
+            var dLe = dialGo.AddComponent<LayoutElement>();
+            dLe.preferredWidth = 62f;
+            dLe.preferredHeight = 62f;
+            dLe.flexibleWidth = 0f;
 
-            var clkBg = CreatePanel(clkRow.transform, "ClockRingBg", new Color(0.06f, 0.05f, 0.08f, 0.95f));
-            clkBg.GetComponent<Image>().sprite = ringSprite;
-            var clkBgLe = clkBg.AddComponent<LayoutElement>();
-            clkBgLe.preferredWidth = 54f;
-            clkBgLe.preferredHeight = 54f;
-            clkBgLe.flexibleWidth = 0f;
-
-            var clkFillGo = CreatePanel(clkBg.transform, "ClockRingFill", ObsidianTheme.AccentCrimson);
-            var clkFill = clkFillGo.GetComponent<Image>();
-            clkFill.sprite = ringSprite;
+            var fillGo = new GameObject("ClockRadialFill");
+            fillGo.transform.SetParent(dialGo.transform, false);
+            var clkFill = fillGo.AddComponent<Image>();
+            clkFill.sprite = grimoireSprites.clockFill;
+            clkFill.color = ObsidianTheme.AccentCrimson;
             clkFill.type = Image.Type.Filled;
             clkFill.fillMethod = Image.FillMethod.Radial360;
             clkFill.fillOrigin = (int)Image.Origin360.Top;
             clkFill.fillClockwise = true;
             clkFill.fillAmount = 0f;
+            clkFill.raycastTarget = false;
             Stretch(clkFill.rectTransform);
 
-            var clkText = CreateTmp(clkRow.transform, "ŞÜPHE VE BASKIN\n0 / 4", 15, ObsidianTheme.TextPrimary, FontStyles.Bold, TextAlignmentOptions.MidlineLeft, crispFont);
-            var clkTxtLe = clkText.gameObject.AddComponent<LayoutElement>();
-            clkTxtLe.flexibleWidth = 1f;
-            clkTxtLe.minWidth = 240f;
+            var clkText = CreateTmp(clockPanel.transform, "ŞÜPHE VE BASKIN\n<size=18><color=#D4A853>0 / 4</color></size>", 11.5f, ObsidianTheme.TextPrimary, FontStyles.Bold, TextAlignmentOptions.MidlineLeft, crispFont);
+            clkText.richText = true;
+            clkText.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
 
-            var togRow = CreateHBox(topLeft.transform, "TogglesRow", 34f, 8f);
-            var (modeBtn, modeLbl) = CreateButton(togRow.transform, "Mod: SOLO (1 Oyuncu)", ObsidianTheme.BgElevated, ObsidianTheme.AccentGold, 174f, 34f, crispFont);
-            var (fastBtn, fastLbl) = CreateButton(togRow.transform, "Hızlı Zar: KAPALI", ObsidianTheme.BgElevated, ObsidianTheme.BorderGold, 154f, 34f, crispFont);
+            // ---- B. TOP-RIGHT SLIM UTILITY RIBBON (470 x 44) ----
+            var topRight = new GameObject("TopRightUtilityBar");
+            topRight.transform.SetParent(canvasGo.transform, false);
+            var trRect = topRight.AddComponent<RectTransform>();
+            trRect.anchorMin = new Vector2(1f, 1f);
+            trRect.anchorMax = new Vector2(1f, 1f);
+            trRect.pivot = new Vector2(1f, 1f);
+            trRect.anchoredPosition = new Vector2(-24f, -18f);
+            trRect.sizeDelta = new Vector2(475f, 44f);
+            trRect.localScale = Vector3.one;
+            var trHlg = topRight.AddComponent<HorizontalLayoutGroup>();
+            trHlg.spacing = 8f;
+            trHlg.childControlHeight = true;
+            trHlg.childControlWidth = false;
+            trHlg.childForceExpandWidth = false;
+            trHlg.childAlignment = TextAnchor.MiddleRight;
 
-            var stanceRow = CreateHBox(topLeft.transform, "StancesRow", 30f, 6f);
-            var (aggBtn, _) = CreateButton(stanceRow.transform, "Saldırgan", ObsidianTheme.BgElevated, ObsidianTheme.AccentCrimson, 108f, 30f, crispFont);
-            var (balBtn, _) = CreateButton(stanceRow.transform, "Dengeli", ObsidianTheme.BgElevated, ObsidianTheme.AccentGold, 108f, 30f, crispFont);
-            var (defBtn, _) = CreateButton(stanceRow.transform, "Savunmacı", ObsidianTheme.BgElevated, ObsidianTheme.StatusLocked, 108f, 30f, crispFont);
-            var stanceStatusText = CreateTmp(topLeft.transform, "Duruş: DENGELİ", 12, ObsidianTheme.TextMuted, FontStyles.Normal, TextAlignmentOptions.MidlineLeft, crispFont);
-            stanceStatusText.gameObject.AddComponent<LayoutElement>().minHeight = 18f;
+            var (modeBtn, modeLbl) = CreatePillButton(topRight.transform, "Mod: SOLO", grimoireSprites.slimPill, 134f, 40f, crispFont);
+            var (fastBtn, fastLbl) = CreatePillButton(topRight.transform, "Hızlı Zar: KAPALI", grimoireSprites.slimPill, 162f, 40f, crispFont);
+            var (stanceCycleBtn, stanceCycleLbl) = CreatePillButton(topRight.transform, "Duruş: DENGELİ", grimoireSprites.slimPill, 162f, 40f, crispFont);
 
-            // ---- CENTER-BOTTOM STORY & VOTE PANEL (820x250 above party strip) ----
-            var storyPanel = CreatePanel(canvasGo.transform, "StoryInteractionPanel", ObsidianTheme.BgSurface, ObsidianTheme.BorderGold);
+            // ---- C. RIGHT-SIDE CHARRED GRIMOIRE STORY & VOTE PAGE (475 x 680) ----
+            var storyPanel = CreateSlicedPanel(canvasGo.transform, "GrimoireStoryPage", grimoireSprites.parchmentPanel, ObsidianTheme.ParchmentTint);
             var spRect = storyPanel.GetComponent<RectTransform>();
-            spRect.anchorMin = new Vector2(0.5f, 0f);
-            spRect.anchorMax = new Vector2(0.5f, 0f);
-            spRect.pivot = new Vector2(0.5f, 0f);
-            spRect.anchoredPosition = new Vector2(0f, 146f);
-            spRect.sizeDelta = new Vector2(820f, 250f);
-            spRect.localScale = Vector3.one;
+            spRect.anchorMin = new Vector2(1f, 0.5f);
+            spRect.anchorMax = new Vector2(1f, 0.5f);
+            spRect.pivot = new Vector2(1f, 0.5f);
+            spRect.anchoredPosition = new Vector2(-24f, -10f);
+            spRect.sizeDelta = new Vector2(475f, 680f);
             var spVlg = storyPanel.AddComponent<VerticalLayoutGroup>();
-            spVlg.padding = new RectOffset(20, 20, 12, 12);
-            spVlg.spacing = 6f;
+            spVlg.padding = new RectOffset(34, 34, 30, 28);
+            spVlg.spacing = 10f;
             spVlg.childControlHeight = true;
             spVlg.childControlWidth = true;
             spVlg.childForceExpandHeight = false;
 
-            var speakerText = CreateTmp(storyPanel.transform, "SOREN — YARALI KAÇAK BÜYÜCÜ ÇIRAĞI", 13, ObsidianTheme.AccentGold, FontStyles.Bold, TextAlignmentOptions.MidlineLeft, crispFont);
-            speakerText.gameObject.AddComponent<LayoutElement>().minHeight = 20f;
+            // Header with sculpted Crimson Wax Seal + Speaker tag
+            var hdrRow = new GameObject("SpeakerHeaderRow");
+            hdrRow.transform.SetParent(storyPanel.transform, false);
+            var hdrH = hdrRow.AddComponent<HorizontalLayoutGroup>();
+            hdrH.spacing = 10f;
+            hdrH.childControlHeight = true;
+            hdrH.childControlWidth = true;
+            hdrH.childForceExpandWidth = false;
+            hdrH.childAlignment = TextAnchor.MiddleLeft;
+            hdrRow.AddComponent<LayoutElement>().minHeight = 42f;
 
-            var titleText = CreateTmp(storyPanel.transform, "Perde 1 — Kül Gecesi", 20, ObsidianTheme.TextPrimary, FontStyles.Bold, TextAlignmentOptions.MidlineLeft, crispFont);
-            titleText.gameObject.AddComponent<LayoutElement>().minHeight = 26f;
+            var sealGo = new GameObject("SpeakerWaxSeal");
+            sealGo.transform.SetParent(hdrRow.transform, false);
+            var sealImg = sealGo.AddComponent<Image>();
+            sealImg.sprite = grimoireSprites.waxSeal;
+            sealImg.preserveAspect = true;
+            sealImg.raycastTarget = false;
+            var sLe = sealGo.AddComponent<LayoutElement>();
+            sLe.preferredWidth = 38f;
+            sLe.preferredHeight = 38f;
+            sLe.flexibleWidth = 0f;
 
-            var bodyText = CreateTmp(storyPanel.transform, "", 14, ObsidianTheme.TextPrimary, FontStyles.Normal, TextAlignmentOptions.TopLeft, crispFont);
+            var speakerText = CreateTmp(hdrRow.transform, "SOREN\n<size=10><color=#B2A28A>Yaralı Kaçak Büyücü Çırağı</color></size>", 14, ObsidianTheme.AccentGold, FontStyles.Bold, TextAlignmentOptions.MidlineLeft, crispFont);
+            speakerText.richText = true;
+            speakerText.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+
+            // Gilded Divider Hairline
+            var divGo = CreateSolidPanel(storyPanel.transform, "GoldDivider", new Color(0.831f, 0.659f, 0.325f, 0.45f));
+            divGo.GetComponent<Image>().raycastTarget = false;
+            divGo.AddComponent<LayoutElement>().minHeight = 2f;
+
+            var titleText = CreateTmp(storyPanel.transform, "Perde 1 — Kül Gecesi", 18.5f, ObsidianTheme.TextPrimary, FontStyles.Bold, TextAlignmentOptions.MidlineLeft, crispFont);
+            titleText.textWrappingMode = TextWrappingModes.Normal;
+            titleText.gameObject.AddComponent<LayoutElement>().minHeight = 28f;
+
+            var bodyText = CreateTmp(storyPanel.transform, "", 13.5f, ObsidianTheme.TextPrimary, FontStyles.Normal, TextAlignmentOptions.TopLeft, crispFont);
             bodyText.textWrappingMode = TextWrappingModes.Normal;
-            bodyText.gameObject.AddComponent<LayoutElement>().minHeight = 64f;
+            bodyText.richText = true;
+            bodyText.lineSpacing = 4f;
+            bodyText.gameObject.AddComponent<LayoutElement>().minHeight = 148f;
 
+            // Choices Container
             var choicesRoot = new GameObject("ChoicesContainer");
             choicesRoot.transform.SetParent(storyPanel.transform, false);
             var chVlg = choicesRoot.AddComponent<VerticalLayoutGroup>();
-            chVlg.spacing = 6f;
+            chVlg.spacing = 8f;
             chVlg.childControlHeight = true;
             chVlg.childControlWidth = true;
             chVlg.childForceExpandHeight = false;
             choicesRoot.AddComponent<LayoutElement>().flexibleHeight = 1f;
 
-            var statusLogText = CreateTmp(storyPanel.transform, "", 12, ObsidianTheme.TextMuted, FontStyles.Italic, TextAlignmentOptions.MidlineLeft, crispFont);
-            statusLogText.gameObject.AddComponent<LayoutElement>().minHeight = 20f;
+            var footDiv = CreateSolidPanel(storyPanel.transform, "FooterDivider", new Color(0.831f, 0.659f, 0.325f, 0.25f));
+            footDiv.GetComponent<Image>().raycastTarget = false;
+            footDiv.AddComponent<LayoutElement>().minHeight = 1f;
 
-            // ---- BOTTOM 4-HERO PARTY STRIP ----
-            var stripPanel = CreatePanel(canvasGo.transform, "BottomPartyStrip", new Color(0.05f, 0.045f, 0.065f, 0.92f), ObsidianTheme.AccentGold);
-            var stRect = stripPanel.GetComponent<RectTransform>();
+            var statusLogText = CreateTmp(storyPanel.transform, "", 11.5f, ObsidianTheme.TextMuted, FontStyles.Italic, TextAlignmentOptions.MidlineLeft, crispFont);
+            statusLogText.textWrappingMode = TextWrappingModes.Normal;
+            statusLogText.gameObject.AddComponent<LayoutElement>().minHeight = 32f;
+
+            // ---- D. BOTTOM-LEFT COMPACT 4-HERO DOCK (980 x 106) ----
+            var stripPanel = new GameObject("BottomPartyStrip");
+            stripPanel.transform.SetParent(canvasGo.transform, false);
+            var stRect = stripPanel.AddComponent<RectTransform>();
             stRect.anchorMin = new Vector2(0f, 0f);
-            stRect.anchorMax = new Vector2(1f, 0f);
-            stRect.pivot = new Vector2(0.5f, 0f);
-            stRect.anchoredPosition = new Vector2(0f, 10f);
-            stRect.sizeDelta = new Vector2(-40f, 124f);
+            stRect.anchorMax = new Vector2(0f, 0f);
+            stRect.pivot = new Vector2(0f, 0f);
+            stRect.anchoredPosition = new Vector2(22f, 14f);
+            stRect.sizeDelta = new Vector2(980f, 106f);
             stRect.localScale = Vector3.one;
             var stHlg = stripPanel.AddComponent<HorizontalLayoutGroup>();
-            stHlg.padding = new RectOffset(10, 10, 8, 8);
             stHlg.spacing = 10f;
             stHlg.childControlHeight = true;
             stHlg.childControlWidth = true;
 
             var partyStripUI = stripPanel.AddComponent<PartyStripUI>();
             Wire(partyStripUI, "cardsRoot", stripPanel.transform);
+            Wire(partyStripUI, "uiSprites", grimoireSprites);
 
-            // ---- ALWAYS-ACTIVE MODALS HOST (ensures Awake() runs cleanly while modal roots start hidden!) ----
+            // ---- E. ALWAYS-ACTIVE MODALS HOST ----
             var modalsHostGo = new GameObject("CanvasModalsHost");
             modalsHostGo.transform.SetParent(canvasGo.transform, false);
             Stretch(modalsHostGo.AddComponent<RectTransform>());
 
-            // ---- CENTERED D20 + 4-SECOND ASSIST MODAL ----
-            var assistModalBg = CreatePanel(modalsHostGo.transform, "AssistRollModalRoot", new Color(0.04f, 0.035f, 0.055f, 0.78f));
+            // ---- CENTERED D20 MEDALLION + 4-SECOND ASSIST FOLIO ----
+            var assistModalBg = CreateSolidPanel(modalsHostGo.transform, "AssistRollModalRoot", new Color(0.03f, 0.025f, 0.03f, 0.78f));
             Stretch(assistModalBg.GetComponent<RectTransform>());
-            var assistCard = CreatePanel(assistModalBg.transform, "AssistCard", ObsidianTheme.BgElevated, ObsidianTheme.AccentGold);
+            var assistCard = CreateSlicedPanel(assistModalBg.transform, "AssistCard", grimoireSprites.parchmentPanel, ObsidianTheme.ParchmentTint);
             var acRect = assistCard.GetComponent<RectTransform>();
             acRect.anchorMin = new Vector2(0.5f, 0.5f);
             acRect.anchorMax = new Vector2(0.5f, 0.5f);
-            acRect.sizeDelta = new Vector2(680f, 380f);
-            acRect.localScale = Vector3.one;
+            acRect.sizeDelta = new Vector2(680f, 410f);
+            var acOutline = assistCard.AddComponent<Outline>();
+            acOutline.effectDistance = new Vector2(1.5f, -1.5f);
+            acOutline.effectColor = new Color(0.831f, 0.659f, 0.325f, 0.30f);
+
             var acVlg = assistCard.AddComponent<VerticalLayoutGroup>();
-            acVlg.padding = new RectOffset(22, 22, 18, 18);
-            acVlg.spacing = 10f;
+            acVlg.padding = new RectOffset(36, 36, 28, 26);
+            acVlg.spacing = 8f;
             acVlg.childControlHeight = true;
             acVlg.childControlWidth = true;
             acVlg.childForceExpandHeight = false;
+            acVlg.childAlignment = TextAnchor.MiddleCenter;
 
-            var aTitle = CreateTmp(assistCard.transform, "KRİTİK ZAR • 1d20", 16, ObsidianTheme.AccentGold, FontStyles.Bold, TextAlignmentOptions.Center, crispFont);
-            var aDieVal = CreateTmp(assistCard.transform, "20", 60, ObsidianTheme.TextPrimary, FontStyles.Bold, TextAlignmentOptions.Center, crispFont);
-            var aMath = CreateTmp(assistCard.transform, "", 15, ObsidianTheme.TextMuted, FontStyles.Normal, TextAlignmentOptions.Center, crispFont);
-            var aVerdict = CreateTmp(assistCard.transform, "", 17, ObsidianTheme.StatusFull, FontStyles.Bold, TextAlignmentOptions.Center, crispFont);
+            var aTitle = CreateTmp(assistCard.transform, "KRİTİK ZAR • 1d20", 15, ObsidianTheme.AccentGold, FontStyles.Bold, TextAlignmentOptions.Center, crispFont);
+
+            // Faceted d20 Medallion holding the roll numeral
+            var medContainer = new GameObject("D20MedallionContainer");
+            medContainer.transform.SetParent(assistCard.transform, false);
+            var mcLe = medContainer.AddComponent<LayoutElement>();
+            mcLe.preferredHeight = 116f;
+            mcLe.minHeight = 116f;
+
+            var medGo = new GameObject("D20Medallion");
+            medGo.transform.SetParent(medContainer.transform, false);
+            var medImg = medGo.AddComponent<Image>();
+            medImg.sprite = grimoireSprites.d20Medallion;
+            medImg.preserveAspect = true;
+            medImg.raycastTarget = false;
+            medImg.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+            medImg.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            medImg.rectTransform.sizeDelta = new Vector2(114f, 114f);
+
+            var aDieVal = CreateTmp(medContainer.transform, "20", 48, ObsidianTheme.TextPrimary, FontStyles.Bold, TextAlignmentOptions.Center, crispFont);
+            Stretch(aDieVal.rectTransform);
+
+            var aMath = CreateTmp(assistCard.transform, "", 14, ObsidianTheme.TextMuted, FontStyles.Normal, TextAlignmentOptions.Center, crispFont);
+            var aVerdict = CreateTmp(assistCard.transform, "", 16, ObsidianTheme.StatusFull, FontStyles.Bold, TextAlignmentOptions.Center, crispFont);
 
             var assistSection = new GameObject("AssistSection");
             assistSection.transform.SetParent(assistCard.transform, false);
@@ -412,23 +464,26 @@ namespace Zindan.Editor
             asVlg.childControlHeight = true;
             asVlg.childControlWidth = true;
 
-            var barBg = CreatePanel(assistSection.transform, "CountdownBarBg", ObsidianTheme.BgVoid);
+            var barBg = CreateSolidPanel(assistSection.transform, "CountdownBarBg", new Color(0.06f, 0.04f, 0.04f, 0.94f));
             barBg.AddComponent<LayoutElement>().minHeight = 12f;
-            var barFillGo = CreatePanel(barBg.transform, "CountdownFill", ObsidianTheme.AccentGold);
+            var barFillGo = CreateSolidPanel(barBg.transform, "CountdownFill", ObsidianTheme.AccentGold);
             var barFill = barFillGo.GetComponent<Image>();
             barFill.type = Image.Type.Filled;
             barFill.fillMethod = Image.FillMethod.Horizontal;
             Stretch(barFill.rectTransform);
 
-            var cdLabel = CreateTmp(assistSection.transform, "ARKADAŞ YARDIMI — 4.0 sn", 14, ObsidianTheme.AccentGold, FontStyles.Bold, TextAlignmentOptions.Center, crispFont);
-            var assistBtnRow = CreateHBox(assistSection.transform, "AssistButtonsRow", 42f, 8f);
+            var cdLabel = CreateTmp(assistSection.transform, "ARKADAŞ YARDIMI — 4.0 sn", 13, ObsidianTheme.AccentGold, FontStyles.Bold, TextAlignmentOptions.Center, crispFont);
+            var assistBtnRow = CreateHBox(assistSection.transform, "AssistButtonsRow", 44f, 8f);
             assistBtnRow.GetComponent<HorizontalLayoutGroup>().childAlignment = TextAnchor.MiddleCenter;
 
-            var (skipBtn, skipLbl) = CreateButton(assistCard.transform, "Devam Et", ObsidianTheme.BgSurface, ObsidianTheme.AccentGold, 240f, 38f, crispFont);
+            var skipWrap = CreateHBox(assistCard.transform, "SkipRow", 40f, 0f);
+            skipWrap.GetComponent<HorizontalLayoutGroup>().childAlignment = TextAnchor.MiddleCenter;
+            var (skipBtn, skipLbl) = CreateBannerButton(skipWrap.transform, "Devam Et", grimoireSprites.buttonBanner, 230f, 40f, crispFont);
 
             var assistWindowUI = modalsHostGo.AddComponent<AssistWindowUI>();
             Wire(assistWindowUI, "modalRoot", assistModalBg);
-            Wire(assistWindowUI, "cardOutline", assistCard.GetComponent<Outline>());
+            Wire(assistWindowUI, "cardOutline", acOutline);
+            Wire(assistWindowUI, "medallionImage", medImg);
             Wire(assistWindowUI, "titleText", aTitle);
             Wire(assistWindowUI, "dieValueText", aDieVal);
             Wire(assistWindowUI, "mathBreakdownText", aMath);
@@ -439,28 +494,47 @@ namespace Zindan.Editor
             Wire(assistWindowUI, "assistButtonsRoot", assistBtnRow.transform);
             Wire(assistWindowUI, "skipOrContinueButton", skipBtn);
             Wire(assistWindowUI, "skipOrContinueLabel", skipLbl);
+            Wire(assistWindowUI, "uiSprites", grimoireSprites);
             assistModalBg.SetActive(false);
 
-            // ---- MINI CAMPAIGN SUMMARY OVERLAY ----
-            var sumRoot = CreatePanel(modalsHostGo.transform, "GoldenSliceSummaryRoot", new Color(0.04f, 0.035f, 0.055f, 0.94f));
+            // ---- MINI CAMPAIGN SUMMARY CHRONICLE ----
+            var sumRoot = CreateSolidPanel(modalsHostGo.transform, "GoldenSliceSummaryRoot", new Color(0.03f, 0.025f, 0.03f, 0.92f));
             Stretch(sumRoot.GetComponent<RectTransform>());
-            var sumCard = CreatePanel(sumRoot.transform, "SummaryCard", ObsidianTheme.BgSurface, ObsidianTheme.AccentGold);
+            var sumCard = CreateSlicedPanel(sumRoot.transform, "SummaryCard", grimoireSprites.parchmentPanel, ObsidianTheme.ParchmentTint);
             var scRect = sumCard.GetComponent<RectTransform>();
             scRect.anchorMin = new Vector2(0.5f, 0.5f);
             scRect.anchorMax = new Vector2(0.5f, 0.5f);
-            scRect.sizeDelta = new Vector2(800f, 500f);
-            scRect.localScale = Vector3.one;
+            scRect.sizeDelta = new Vector2(780f, 520f);
             var scVlg = sumCard.AddComponent<VerticalLayoutGroup>();
-            scVlg.padding = new RectOffset(28, 28, 24, 24);
-            scVlg.spacing = 14f;
+            scVlg.padding = new RectOffset(44, 44, 34, 34);
+            scVlg.spacing = 12f;
             scVlg.childControlHeight = true;
             scVlg.childControlWidth = true;
             scVlg.childForceExpandHeight = false;
 
-            var sTitle = CreateTmp(sumCard.transform, "KÜL GECESİ SONA ERDİ", 22, ObsidianTheme.AccentGold, FontStyles.Bold, TextAlignmentOptions.Center, crispFont);
-            var sEpilogue = CreateTmp(sumCard.transform, "", 15, ObsidianTheme.TextPrimary, FontStyles.Normal, TextAlignmentOptions.TopLeft, crispFont);
-            var sStats = CreateTmp(sumCard.transform, "", 14, ObsidianTheme.TextMuted, FontStyles.Normal, TextAlignmentOptions.TopLeft, crispFont);
-            var (replayBtn, _) = CreateButton(sumCard.transform, "Tekrar Oyna", ObsidianTheme.BgElevated, ObsidianTheme.AccentGold, 220f, 42f, crispFont);
+            var sSealRow = CreateHBox(sumCard.transform, "SummarySealRow", 54f, 0f);
+            sSealRow.GetComponent<HorizontalLayoutGroup>().childAlignment = TextAnchor.MiddleCenter;
+            var sSealGo = new GameObject("WaxSealTop");
+            sSealGo.transform.SetParent(sSealRow.transform, false);
+            var sSealImg = sSealGo.AddComponent<Image>();
+            sSealImg.sprite = grimoireSprites.waxSeal;
+            sSealImg.preserveAspect = true;
+            sSealImg.raycastTarget = false;
+            var ssLe = sSealGo.AddComponent<LayoutElement>();
+            ssLe.preferredWidth = 52f;
+            ssLe.preferredHeight = 52f;
+
+            var sTitle = CreateTmp(sumCard.transform, "KÜL GECESİ SONA ERDİ", 21, ObsidianTheme.AccentGold, FontStyles.Bold, TextAlignmentOptions.Center, crispFont);
+            var sDiv = CreateSolidPanel(sumCard.transform, "SumDivider", new Color(0.831f, 0.659f, 0.325f, 0.45f));
+            sDiv.AddComponent<LayoutElement>().minHeight = 2f;
+            var sEpilogue = CreateTmp(sumCard.transform, "", 14.5f, ObsidianTheme.TextPrimary, FontStyles.Normal, TextAlignmentOptions.TopLeft, crispFont);
+            sEpilogue.textWrappingMode = TextWrappingModes.Normal;
+            var sStats = CreateTmp(sumCard.transform, "", 13, ObsidianTheme.TextMuted, FontStyles.Normal, TextAlignmentOptions.TopLeft, crispFont);
+            sStats.textWrappingMode = TextWrappingModes.Normal;
+
+            var replayWrap = CreateHBox(sumCard.transform, "ReplayRow", 44f, 0f);
+            replayWrap.GetComponent<HorizontalLayoutGroup>().childAlignment = TextAnchor.MiddleCenter;
+            var (replayBtn, _) = CreateBannerButton(replayWrap.transform, "Tekrar Oyna", grimoireSprites.buttonBanner, 230f, 44f, crispFont);
 
             var summaryUI = modalsHostGo.AddComponent<GoldenSliceSummaryUI>();
             Wire(summaryUI, "summaryRoot", sumRoot);
@@ -476,16 +550,15 @@ namespace Zindan.Editor
             Wire(ctrl, "npcPresenter", npcPresenter);
             Wire(ctrl, "juiceController", juiceCtrl);
             Wire(ctrl, "audioManager", audioMgr);
+            Wire(ctrl, "uiSprites", grimoireSprites);
             Wire(ctrl, "clockRadialFill", clkFill);
             Wire(ctrl, "clockValueText", clkText);
             Wire(ctrl, "modeToggleButton", modeBtn);
             Wire(ctrl, "modeToggleLabel", modeLbl);
             Wire(ctrl, "fastRollToggleButton", fastBtn);
             Wire(ctrl, "fastRollToggleLabel", fastLbl);
-            Wire(ctrl, "stanceAggressiveBtn", aggBtn);
-            Wire(ctrl, "stanceBalancedBtn", balBtn);
-            Wire(ctrl, "stanceDefensiveBtn", defBtn);
-            Wire(ctrl, "stanceStatusText", stanceStatusText);
+            Wire(ctrl, "stanceCycleButton", stanceCycleBtn);
+            Wire(ctrl, "stanceCycleLabel", stanceCycleLbl);
             Wire(ctrl, "speakerHeaderText", speakerText);
             Wire(ctrl, "sceneTitleText", titleText);
             Wire(ctrl, "narrativeBodyText", bodyText);
@@ -499,7 +572,7 @@ namespace Zindan.Editor
             EditorSceneManager.MarkSceneDirty(scene);
             bool saved = EditorSceneManager.SaveScene(scene, scenePath);
             AssetDatabase.SaveAssets();
-            Debug.Log($"[Zindan] Golden Slice scene built & saved ({saved}) with crisp Turkish TMP font, soft glow particles, and 5 art layers at {scenePath}!");
+            Debug.Log($"[Zindan] Tabletop Grimoire UI & Golden Slice scene saved ({saved}) at {scenePath}!");
         }
 
         // ======================== PERSISTED TURKISH TMP FONT ========================
@@ -507,10 +580,7 @@ namespace Zindan.Editor
         private static TMP_FontAsset ResolveOrCreateCrispTmpFont()
         {
             var existing = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(TurkishFontAssetPath);
-            if (existing != null && existing.material != null)
-            {
-                return existing;
-            }
+            if (existing != null && existing.material != null) return existing;
 
             if (File.Exists(LiberationTtfPath))
             {
@@ -631,16 +701,9 @@ namespace Zindan.Editor
         }
 
         private static ParticleSystem ConfigureGlowParticles(
-            GameObject go,
-            Material particleMat,
-            Color startColor,
-            float sizeMin, float sizeMax,
-            float lifeMin, float lifeMax,
-            float rateOverTime,
-            Vector3 boxScale,
-            Vector2 velXRange,
-            Vector2 velYRange,
-            int sortingOrder)
+            GameObject go, Material particleMat, Color startColor,
+            float sizeMin, float sizeMax, float lifeMin, float lifeMax,
+            float rateOverTime, Vector3 boxScale, Vector2 velXRange, Vector2 velYRange, int sortingOrder)
         {
             var ps = go.AddComponent<ParticleSystem>();
             var main = ps.main;
@@ -658,7 +721,6 @@ namespace Zindan.Editor
             sh.shapeType = ParticleSystemShapeType.Box;
             sh.scale = boxScale;
 
-            // Strict same-mode (TwoConstants) across ALL THREE axes to prevent "Particle Velocity curves must all be in the same mode"
             var vel = ps.velocityOverLifetime;
             vel.enabled = true;
             vel.space = ParticleSystemSimulationSpace.World;
@@ -700,10 +762,8 @@ namespace Zindan.Editor
 
                 int maxDim = 2048;
                 var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
-                if (tex != null && (tex.width > 2048 || tex.height > 2048))
-                    maxDim = 4096;
+                if (tex != null && (tex.width > 2048 || tex.height > 2048)) maxDim = 4096;
                 importer.maxTextureSize = maxDim;
-
                 importer.SaveAndReimport();
             }
 
@@ -755,19 +815,13 @@ namespace Zindan.Editor
         private static void RemovePixelPerfectCameraIfPresent(GameObject camGo)
         {
             var ppc = camGo.GetComponent<PixelPerfectCamera>();
-            if (ppc != null)
-            {
-                Object.DestroyImmediate(ppc);
-            }
+            if (ppc != null) Object.DestroyImmediate(ppc);
         }
 
         private static void CleanupStaleLowResPlaceholders()
         {
             string oldDir = "Assets/_Project/Art/Placeholders";
-            if (AssetDatabase.IsValidFolder(oldDir))
-            {
-                AssetDatabase.DeleteAsset(oldDir);
-            }
+            if (AssetDatabase.IsValidFolder(oldDir)) AssetDatabase.DeleteAsset(oldDir);
         }
 
         private static Material CreateOrLoadLitMaterial()
@@ -780,27 +834,6 @@ namespace Zindan.Editor
             return mat;
         }
 
-        private static Sprite GenerateCrispRadialRingSprite(string path)
-        {
-            const int sz = 256;
-            var tex = new Texture2D(sz, sz, TextureFormat.RGBA32, false);
-            for (int y = 0; y < sz; y++)
-            {
-                for (int x = 0; x < sz; x++)
-                {
-                    float dx = (x / (float)(sz - 1)) * 2f - 1f;
-                    float dy = (y / (float)(sz - 1)) * 2f - 1f;
-                    float r = Mathf.Sqrt(dx * dx + dy * dy);
-                    float outerA = Mathf.Clamp01((0.95f - r) * 35f);
-                    float innerA = Mathf.Clamp01((r - 0.62f) * 35f);
-                    float a = Mathf.Min(outerA, innerA);
-                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
-                }
-            }
-            tex.Apply();
-            return SaveUiHelperSprite(tex, path, 100f);
-        }
-
         private static Sprite GenerateSolidSprite(string path, Color color)
         {
             var tex = new Texture2D(16, 16, TextureFormat.RGBA32, false);
@@ -808,31 +841,25 @@ namespace Zindan.Editor
             for (int i = 0; i < px.Length; i++) px[i] = color;
             tex.SetPixels(px);
             tex.Apply();
-            return SaveUiHelperSprite(tex, path, 16f);
-        }
 
-        private static Sprite SaveUiHelperSprite(Texture2D tex, string assetPath, float ppu)
-        {
             byte[] png = tex.EncodeToPNG();
             Object.DestroyImmediate(tex);
-            File.WriteAllBytes(assetPath, png);
-            AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceUpdate);
-            var imp = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+            File.WriteAllBytes(path, png);
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+            var imp = AssetImporter.GetAtPath(path) as TextureImporter;
             if (imp != null)
             {
                 imp.textureType = TextureImporterType.Sprite;
                 imp.spriteImportMode = SpriteImportMode.Single;
-                imp.spritePixelsPerUnit = ppu;
-                imp.alphaIsTransparency = true;
+                imp.spritePixelsPerUnit = 16f;
                 imp.filterMode = FilterMode.Bilinear;
                 imp.mipmapEnabled = false;
-                imp.textureCompression = TextureImporterCompression.CompressedHQ;
                 imp.SaveAndReimport();
             }
-            return AssetDatabase.LoadAssetAtPath<Sprite>(assetPath);
+            return AssetDatabase.LoadAssetAtPath<Sprite>(path);
         }
 
-        // ======================== LAYER SCALING & UI HELPERS ========================
+        // ======================== LAYER & GRIMOIRE UI HELPERS ========================
 
         private static GameObject CreateScaledEnvLayer(
             Transform parent, string name, Sprite sp, Material mat, float z, int sortingOrder, float targetW, float targetH)
@@ -864,20 +891,28 @@ namespace Zindan.Editor
             return go;
         }
 
-        private static GameObject CreatePanel(Transform parent, string name, Color bg, Color? border = null)
+        private static GameObject CreateSolidPanel(Transform parent, string name, Color bg)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
-            var rect = go.AddComponent<RectTransform>();
-            rect.localScale = Vector3.one;
+            go.AddComponent<RectTransform>().localScale = Vector3.one;
             var img = go.AddComponent<Image>();
             img.color = bg;
-            if (border.HasValue)
+            return go;
+        }
+
+        private static GameObject CreateSlicedPanel(Transform parent, string name, Sprite sprite, Color tint)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.AddComponent<RectTransform>().localScale = Vector3.one;
+            var img = go.AddComponent<Image>();
+            if (sprite != null)
             {
-                var o = go.AddComponent<Outline>();
-                o.effectDistance = new Vector2(1.4f, -1.4f);
-                o.effectColor = border.Value;
+                img.sprite = sprite;
+                img.type = Image.Type.Sliced;
             }
+            img.color = tint;
             return go;
         }
 
@@ -890,20 +925,34 @@ namespace Zindan.Editor
             h.childControlHeight = true;
             h.childControlWidth = false;
             h.childForceExpandWidth = false;
-            var le = go.AddComponent<LayoutElement>();
-            le.minHeight = height;
+            go.AddComponent<LayoutElement>().minHeight = height;
             return go;
         }
 
-        private static (Button, TextMeshProUGUI) CreateButton(
-            Transform parent, string label, Color bg, Color border, float width, float height, TMP_FontAsset font)
+        private static (Button, TextMeshProUGUI) CreatePillButton(
+            Transform parent, string label, Sprite pillSprite, float width, float height, TMP_FontAsset font)
         {
-            var go = CreatePanel(parent, "Btn_" + label, bg, border);
+            var go = CreateSlicedPanel(parent, "Pill_" + label, pillSprite, ObsidianTheme.ParchmentTint);
             var le = go.AddComponent<LayoutElement>();
             le.preferredWidth = width;
             le.minHeight = height;
             var btn = go.AddComponent<Button>();
-            var txt = CreateTmp(go.transform, label, 13, ObsidianTheme.TextPrimary, FontStyles.Bold, TextAlignmentOptions.Center, font);
+            go.AddComponent<GrimoireButtonFX>().CaptureCurrentAsBase();
+            var txt = CreateTmp(go.transform, label, 12, ObsidianTheme.TextPrimary, FontStyles.Bold, TextAlignmentOptions.Center, font);
+            Stretch(txt.rectTransform);
+            return (btn, txt);
+        }
+
+        private static (Button, TextMeshProUGUI) CreateBannerButton(
+            Transform parent, string label, Sprite bannerSprite, float width, float height, TMP_FontAsset font)
+        {
+            var go = CreateSlicedPanel(parent, "Btn_" + label, bannerSprite, ObsidianTheme.ParchmentTint);
+            var le = go.AddComponent<LayoutElement>();
+            le.preferredWidth = width;
+            le.minHeight = height;
+            var btn = go.AddComponent<Button>();
+            go.AddComponent<GrimoireButtonFX>().CaptureCurrentAsBase();
+            var txt = CreateTmp(go.transform, label, 13.5f, ObsidianTheme.TextPrimary, FontStyles.Bold, TextAlignmentOptions.Center, font);
             Stretch(txt.rectTransform);
             return (btn, txt);
         }
@@ -915,14 +964,8 @@ namespace Zindan.Editor
             go.transform.SetParent(parent, false);
             var t = go.AddComponent<TextMeshProUGUI>();
             t.rectTransform.localScale = Vector3.one;
-            if (font != null && font.material != null)
-            {
-                t.font = font;
-            }
-            else
-            {
-                ObsidianTheme.ApplyCrispFont(t);
-            }
+            if (font != null && font.material != null) t.font = font;
+            else ObsidianTheme.ApplyCrispFont(t);
             t.fontSize = size;
             t.fontStyle = style;
             t.color = col;
@@ -932,10 +975,7 @@ namespace Zindan.Editor
             return t;
         }
 
-        private static Color HexColor(string hex)
-        {
-            return ColorUtility.TryParseHtmlString(hex, out Color c) ? c : Color.white;
-        }
+        private static Color HexColor(string hex) => ColorUtility.TryParseHtmlString(hex, out Color c) ? c : Color.white;
 
         private static void Stretch(RectTransform rt)
         {
@@ -950,33 +990,21 @@ namespace Zindan.Editor
         {
             var so = new SerializedObject(target);
             var p = so.FindProperty(fieldName);
-            if (p != null)
-            {
-                p.objectReferenceValue = value;
-                so.ApplyModifiedPropertiesWithoutUndo();
-            }
+            if (p != null) { p.objectReferenceValue = value; so.ApplyModifiedPropertiesWithoutUndo(); }
         }
 
         private static void WireFloat(Object target, string fieldName, float value)
         {
             var so = new SerializedObject(target);
             var p = so.FindProperty(fieldName);
-            if (p != null)
-            {
-                p.floatValue = value;
-                so.ApplyModifiedPropertiesWithoutUndo();
-            }
+            if (p != null) { p.floatValue = value; so.ApplyModifiedPropertiesWithoutUndo(); }
         }
 
         private static void WireVector3(Object target, string fieldName, Vector3 value)
         {
             var so = new SerializedObject(target);
             var p = so.FindProperty(fieldName);
-            if (p != null)
-            {
-                p.vector3Value = value;
-                so.ApplyModifiedPropertiesWithoutUndo();
-            }
+            if (p != null) { p.vector3Value = value; so.ApplyModifiedPropertiesWithoutUndo(); }
         }
 
         private static void EnsureDirs()
