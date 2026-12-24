@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d8eb2cc868ee97845936a7c3520a0bf6, type: 3}
+  m_Name: GrimoireUiSprites
+  m_EditorClassIdentifier: Zindan.UI::Zindan.UI.GrimoireUiSprites
+  parchmentPanel: {fileID: 21300000, guid: 391e04e2327c2b743aaac4be96667878, type: 3}
+  compactCard: {fileID: 21300000, guid: 2194b4edf107608418186cc15fe5c800, type: 3}
+  buttonBanner: {fileID: 21300000, guid: c826ff881ac2a4a4fbd22fe19a347955, type: 3}
+  slimPill: {fileID: 21300000, guid: 532860fbf90ca3d4aa1a19ae98beb430, type: 3}
+  hpBarFrame: {fileID: 21300000, guid: 9b9b81fae38a8f942946f8772c28bc18, type: 3}
+  waxSeal: {fileID: 21300000, guid: 66afa93fc7dc9ed41b3726f67a77a119, type: 3}
+  clockDial: {fileID: 21300000, guid: d22a48b25c0f5294ea6b6536cb1c32b8, type: 3}
+  clockFill: {fileID: 21300000, guid: 802f5f652284873479a036ac67e99d43, type: 3}
+  d20Medallion: {fileID: 21300000, guid: acd2f9f3ad955d14b95f4cd7f552fbdd, type: 3}
+  d6Faces:
+  - {fileID: 21300000, guid: 74fb694edb3c93546b824e82a8007059, type: 3}
+  - {fileID: 21300000, guid: 9f9b3fe52f9bb384684b36a5acfb2a42, type: 3}
+  - {fileID: 21300000, guid: edb6fb13c8a2ba9439ba8ba97d59ac60, type: 3}
+  - {fileID: 21300000, guid: 9b09c4db113a2f14fbd97841ff7cba40, type: 3}
+  - {fileID: 21300000, guid: a0172c5fa81c47f4f939cc082de5f7b9, type: 3}
+  - {fileID: 21300000, guid: e37bb33b1cf55a9488da2079bcbd3fba, type: 3}
+  crestWarrior: {fileID: 21300000, guid: bc09e91e7ae7524458eabf1a9a24fc81, type: 3}
+  crestMage: {fileID: 21300000, guid: 500ea6b2036d64b4bbf31cf3aafe50c3, type: 3}
+  crestScout: {fileID: 21300000, guid: 445118884723e34428097328417944bb, type: 3}
+  crestAlchemist: {fileID: 21300000, guid: 0a20825b2d91f6845ae43cd38df9b486, type: 3}
