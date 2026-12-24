@@ -551,6 +551,17 @@ namespace Zindan.Editor
             Wire(summaryUI, "replayButton", replayBtn);
             sumRoot.SetActive(false);
 
+            // ---- FULL-SCREEN ATTACK VFX & FLOATING CALLOUT LAYERS ----
+            var vfxLayerGo = new GameObject("AttackVfxOverlayLayer");
+            vfxLayerGo.transform.SetParent(canvasGo.transform, false);
+            Stretch(vfxLayerGo.AddComponent<RectTransform>());
+            var attackVfxOverlay = vfxLayerGo.AddComponent<AttackVfxOverlay>();
+
+            var calloutLayerGo = new GameObject("FloatingCalloutLayer");
+            calloutLayerGo.transform.SetParent(canvasGo.transform, false);
+            Stretch(calloutLayerGo.AddComponent<RectTransform>());
+            var floatingCalloutUI = calloutLayerGo.AddComponent<FloatingCalloutUI>();
+
             // ---- FULL-SCREEN REGION CROSSFADE OVERLAY ----
             var regionFadeGo = CreateSolidPanel(canvasGo.transform, "RegionFadeOverlay", new Color(0.03f, 0.03f, 0.04f, 0f));
             var regionFadeImg = regionFadeGo.GetComponent<Image>();
@@ -590,6 +601,8 @@ namespace Zindan.Editor
             Wire(ctrl, "juiceController", juiceCtrl);
             Wire(ctrl, "audioManager", audioMgr);
             Wire(ctrl, "uiSprites", grimoireSprites);
+            Wire(ctrl, "attackVfxOverlay", attackVfxOverlay);
+            Wire(ctrl, "floatingCalloutUI", floatingCalloutUI);
             Wire(ctrl, "clockRadialFill", clkFill);
             Wire(ctrl, "clockValueText", clkText);
             Wire(ctrl, "modeToggleButton", modeBtn);

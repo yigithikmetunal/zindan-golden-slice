@@ -165,6 +165,216 @@ namespace Zindan.Audio
             return BuildClip("Proc_ScarImpact", data);
         }
 
+        public static AudioClip CreateWarriorSlashClip()
+        {
+            float duration = 0.34f;
+            int count = (int)(SampleRate * duration);
+            float[] data = new float[count];
+            var rng = new System.Random(505);
+            float lp = 0f;
+            float prevWhite = 0f;
+            float ringPhase = 0f;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+                float hp = white - prevWhite * 0.86f;
+                prevWhite = white;
+
+                // Metallic air whoosh sweeping down on contact
+                float whooshEnv = t < 0.09f
+                    ? Mathf.Sin(Mathf.PI * (t / 0.09f))
+                    : Mathf.Exp(-(t - 0.09f) * 18f) * 0.45f;
+                float cutoff = Mathf.Lerp(0.18f, 0.55f, Mathf.Clamp01(t / 0.11f));
+                lp += cutoff * (hp - lp);
+                float whoosh = lp * whooshEnv * 0.65f;
+
+                // Heavy steel impact thud + short metallic clang
+                float hitT = t - 0.075f;
+                float impact = 0f;
+                if (hitT >= 0f)
+                {
+                    float thudFreq = Mathf.Lerp(175f, 58f, Mathf.Clamp01(hitT * 10f));
+                    float thud = Mathf.Sin(2f * Mathf.PI * thudFreq * hitT) * Mathf.Exp(-hitT * 24f) * 0.85f;
+                    float ringFreq = Mathf.Lerp(980f, 640f, Mathf.Clamp01(hitT * 6f));
+                    ringPhase += 2f * Mathf.PI * ringFreq / SampleRate;
+                    float clang = (Mathf.Sin(ringPhase) * 0.45f + Mathf.Sin(ringPhase * 2.31f) * 0.25f) * Mathf.Exp(-hitT * 16f);
+                    float crunch = hp * Mathf.Exp(-hitT * 42f) * 0.35f;
+                    impact = thud + clang + crunch;
+                }
+
+                data[i] = Mathf.Clamp((whoosh + impact) * 0.85f, -0.95f, 0.95f);
+            }
+
+            return BuildClip("Proc_WarriorSlash", data);
+        }
+
+        public static AudioClip CreateMageBoltClip()
+        {
+            float duration = 0.48f;
+            int count = (int)(SampleRate * duration);
+            float[] data = new float[count];
+            var rng = new System.Random(606);
+            float sweepPhase = 0f;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+
+                // Rising arcane hum prior to impact
+                float humProgress = Mathf.Clamp01(t / 0.20f);
+                float humFreq = Mathf.Lerp(210f, 760f, humProgress * humProgress);
+                sweepPhase += 2f * Mathf.PI * humFreq / SampleRate;
+                float humEnv = Mathf.Min(1f, t * 40f) * Mathf.Exp(-Mathf.Max(0f, t - 0.17f) * 14f);
+                float hum = (Mathf.Sin(sweepPhase) * 0.65f + Mathf.Sin(sweepPhase * 1.5f) * 0.35f) * humEnv * 0.55f;
+
+                // Crystal shatter burst on impact
+                float burstT = t - 0.18f;
+                float burst = 0f;
+                if (burstT >= 0f)
+                {
+                    float shimmer = Mathf.Sin(2f * Mathf.PI * 1480f * burstT) * 0.45f
+                        + Mathf.Sin(2f * Mathf.PI * 2217f * burstT) * 0.32f
+                        + Mathf.Sin(2f * Mathf.PI * 2960f * burstT) * 0.22f;
+                    float shimmerEnv = Mathf.Min(1f, burstT * 120f) * Mathf.Exp(-burstT * 9.5f);
+                    float crackle = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-burstT * 26f) * 0.32f;
+                    float sub = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(140f, 52f, Mathf.Clamp01(burstT * 8f)) * burstT)
+                        * Mathf.Exp(-burstT * 18f) * 0.45f;
+                    burst = shimmer * shimmerEnv + crackle + sub;
+                }
+
+                data[i] = Mathf.Clamp((hum + burst) * 0.78f, -0.95f, 0.95f);
+            }
+
+            return BuildClip("Proc_MageBolt", data);
+        }
+
+        public static AudioClip CreateScoutArrowClip()
+        {
+            float duration = 0.30f;
+            int count = (int)(SampleRate * duration);
+            float[] data = new float[count];
+            var rng = new System.Random(707);
+            float whistlePhase = 0f;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+
+                // Bowstring twang
+                float twang = Mathf.Sin(2f * Mathf.PI * 195f * t) * Mathf.Exp(-t * 32f) * 0.50f
+                    + Mathf.Sin(2f * Mathf.PI * 390f * t) * Mathf.Exp(-t * 45f) * 0.22f;
+
+                // Fast arrow air whistle
+                float whFreq = Mathf.Lerp(2650f, 1180f, Mathf.Clamp01(t / 0.14f));
+                whistlePhase += 2f * Mathf.PI * whFreq / SampleRate;
+                float whEnv = t < 0.15f ? Mathf.Sin(Mathf.PI * (t / 0.15f)) : 0f;
+                float air = (float)(rng.NextDouble() * 2.0 - 1.0) * whEnv * 0.22f;
+                float whistle = Mathf.Sin(whistlePhase) * whEnv * 0.20f + air;
+
+                // Crisp piercing strike
+                float hitT = t - 0.135f;
+                float stick = 0f;
+                if (hitT >= 0f)
+                {
+                    float snap = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-hitT * 60f) * 0.55f;
+                    float thump = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(320f, 95f, Mathf.Clamp01(hitT * 22f)) * hitT)
+                        * Mathf.Exp(-hitT * 38f) * 0.72f;
+                    stick = snap + thump;
+                }
+
+                data[i] = Mathf.Clamp((twang + whistle + stick) * 0.88f, -0.95f, 0.95f);
+            }
+
+            return BuildClip("Proc_ScoutArrow", data);
+        }
+
+        public static AudioClip CreateAlchemistFlaskClip()
+        {
+            float duration = 0.56f;
+            int count = (int)(SampleRate * duration);
+            float[] data = new float[count];
+            var rng = new System.Random(808);
+            float[] shards = { 0.045f, 0.068f, 0.095f, 0.128f, 0.165f, 0.205f };
+            float[] shardFreqs = { 3420f, 4180f, 2910f, 3860f, 4520f, 3190f };
+            float prev = 0f;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+                float hp = white - prev * 0.90f;
+                prev = white;
+
+                // Initial glass impact
+                float impact = 0f;
+                float crackT = t - 0.035f;
+                if (crackT >= 0f)
+                {
+                    impact = hp * Mathf.Exp(-crackT * 42f) * 0.55f
+                        + Mathf.Sin(2f * Mathf.PI * 220f * crackT) * Mathf.Exp(-crackT * 28f) * 0.30f;
+                }
+
+                // Glass shard tinkles
+                float tinkles = 0f;
+                for (int k = 0; k < shards.Length; k++)
+                {
+                    float st = t - shards[k];
+                    if (st >= 0f && st < 0.08f)
+                    {
+                        tinkles += Mathf.Sin(2f * Mathf.PI * shardFreqs[k] * st) * Mathf.Exp(-st * 55f) * 0.24f;
+                    }
+                }
+
+                // Chemical acid fizz / sizzle
+                float fizzT = t - 0.06f;
+                float fizz = 0f;
+                if (fizzT >= 0f)
+                {
+                    float fizzEnv = Mathf.Min(1f, fizzT * 24f) * Mathf.Exp(-fizzT * 4.4f);
+                    float mod = 0.65f + 0.35f * Mathf.Sin(2f * Mathf.PI * 19f * fizzT);
+                    fizz = hp * fizzEnv * mod * 0.42f;
+                }
+
+                data[i] = Mathf.Clamp((impact + tinkles + fizz) * 0.85f, -0.95f, 0.95f);
+            }
+
+            return BuildClip("Proc_AlchemistFlask", data);
+        }
+
+        public static AudioClip CreateEnemyCounterClip()
+        {
+            float duration = 0.38f;
+            int count = (int)(SampleRate * duration);
+            float[] data = new float[count];
+            var rng = new System.Random(909);
+            float scrapePhase = 0f;
+            float lp = 0f;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+                lp += 0.28f * (white - lp);
+
+                // Dark heavy downward slash
+                float subFreq = Mathf.Lerp(145f, 40f, Mathf.Clamp01(t * 5.2f));
+                float sub = Mathf.Sin(2f * Mathf.PI * subFreq * t) * Mathf.Exp(-t * 11f) * 0.88f;
+
+                // Gritty claw/steel rasp with dissonant interval
+                float scrapeFreq = Mathf.Lerp(430f, 165f, Mathf.Clamp01(t * 3.8f));
+                scrapePhase += 2f * Mathf.PI * scrapeFreq / SampleRate;
+                float scrapeEnv = Mathf.Min(1f, t * 70f) * Mathf.Exp(-t * 9.5f);
+                float scrape = (Mathf.Sin(scrapePhase) * 0.45f + Mathf.Sin(scrapePhase * 1.414f) * 0.30f) * scrapeEnv * 0.50f;
+                float grit = lp * Mathf.Exp(-t * 12f) * 0.65f;
+
+                data[i] = Mathf.Clamp((sub + scrape + grit) * 0.85f, -0.95f, 0.95f);
+            }
+
+            return BuildClip("Proc_EnemyCounter", data);
+        }
+
         private static float PulseSine(float t, float start, float length, float freq)
         {
             float dt = t - start;

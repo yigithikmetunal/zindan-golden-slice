@@ -30,12 +30,18 @@ namespace Zindan.Stage
         private Vector3 _cameraOrigin = new Vector3(0f, 0f, -10f);
         private float _targetDimAlpha;
         private float _shakeTimer;
+        private float _shakeDuration = 0.25f;
         private float _shakeMagnitude;
+        private Vector3 _punchOffset;
         private float _baseEmberRate = 18f;
+        private float _savedTimeScale = 1f;
+        private bool _isInHitstop;
+        private float _hitstopEndUnscaled;
 
         private Coroutine _vignetteRoutine;
         private Coroutine _assistBeamRoutine;
         private Coroutine _hitstopRoutine;
+        private Coroutine _punchRoutine;
 
         private void Awake()
         {
@@ -51,6 +57,23 @@ namespace Zindan.Stage
             if (crimsonVignetteOverlay != null) crimsonVignetteOverlay.color = new Color(0.72f, 0.12f, 0.15f, 0f);
         }
 
+        private void OnDisable()
+        {
+            StopAllJuiceRoutines();
+            RestoreTimeScale();
+            _punchOffset = Vector3.zero;
+            _shakeTimer = 0f;
+            _shakeDuration = 0f;
+            _shakeMagnitude = 0f;
+            if (stageCamera != null) stageCamera.transform.position = _cameraOrigin;
+        }
+
+        private void OnDestroy()
+        {
+            StopAllJuiceRoutines();
+            RestoreTimeScale();
+        }
+
         private void Update()
         {
             if (stageCamera != null)
@@ -62,14 +85,28 @@ namespace Zindan.Stage
                 if (_shakeTimer > 0f)
                 {
                     _shakeTimer = Mathf.Max(0f, _shakeTimer - Time.unscaledDeltaTime);
-                    float intensity = _shakeMagnitude * (_shakeTimer / 0.25f);
-                    shakeOffset = new Vector3(
-                        Random.Range(-intensity, intensity),
-                        Random.Range(-intensity, intensity),
-                        0f);
+                    if (_shakeTimer <= 0f)
+                    {
+                        _shakeTimer = 0f;
+                        _shakeDuration = 0f;
+                        _shakeMagnitude = 0f;
+                    }
+                    else
+                    {
+                        float intensity = _shakeMagnitude * (_shakeTimer / Mathf.Max(0.01f, _shakeDuration));
+                        shakeOffset = new Vector3(
+                            Random.Range(-intensity, intensity),
+                            Random.Range(-intensity, intensity),
+                            0f);
+                    }
+                }
+                else
+                {
+                    _shakeMagnitude = 0f;
+                    _shakeDuration = 0f;
                 }
 
-                stageCamera.transform.position = _cameraOrigin + shakeOffset;
+                stageCamera.transform.position = _cameraOrigin + shakeOffset + _punchOffset;
             }
 
             if (backdropDimmer != null)
@@ -121,15 +158,54 @@ namespace Zindan.Stage
             TriggerCameraShake(0.38f, 0.32f);
             audioManager?.PlayScarImpact();
             PulseCrimsonVignette(0.62f, 0.85f);
-
-            if (_hitstopRoutine != null) StopCoroutine(_hitstopRoutine);
-            _hitstopRoutine = StartCoroutine(HitstopRoutine(0.15f));
+            TriggerHitstop(0.15f, 0.04f);
         }
 
         public void TriggerCameraShake(float duration, float magnitude)
         {
-            _shakeTimer = Mathf.Max(_shakeTimer, duration);
+            float clampedDuration = Mathf.Max(0.01f, duration);
+            if (clampedDuration >= _shakeTimer)
+            {
+                _shakeDuration = clampedDuration;
+                _shakeTimer = clampedDuration;
+            }
             _shakeMagnitude = Mathf.Max(_shakeMagnitude, magnitude);
+        }
+
+        public void PlayAttackPunch(Vector2 direction, float magnitude, float duration, float hitstopSeconds = 0f)
+        {
+            if (hitstopSeconds > 0f)
+            {
+                TriggerHitstop(hitstopSeconds);
+            }
+
+            if (stageCamera == null) return;
+            Vector2 dir = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector2.right;
+            float clampedDuration = Mathf.Max(0.04f, duration);
+
+            if (_punchRoutine != null) StopCoroutine(_punchRoutine);
+            _punchRoutine = StartCoroutine(AttackPunchRoutine(dir, magnitude, clampedDuration));
+        }
+
+        public void TriggerHitstop(float realtimeSeconds, float scale = 0.04f)
+        {
+            if (realtimeSeconds <= 0f) return;
+
+            if (!_isInHitstop)
+            {
+                if (Time.timeScale <= 0f) return;
+                _savedTimeScale = Time.timeScale;
+                _isInHitstop = true;
+            }
+            else if ((_hitstopEndUnscaled - Time.unscaledTime) > realtimeSeconds)
+            {
+                return;
+            }
+
+            _hitstopEndUnscaled = Time.unscaledTime + realtimeSeconds;
+
+            if (_hitstopRoutine != null) StopCoroutine(_hitstopRoutine);
+            _hitstopRoutine = StartCoroutine(HitstopRoutine(realtimeSeconds, Mathf.Clamp(scale, 0f, 1f)));
         }
 
         private void PulseCrimsonVignette(float peakAlpha, float duration)
@@ -137,6 +213,32 @@ namespace Zindan.Stage
             if (crimsonVignetteOverlay == null) return;
             if (_vignetteRoutine != null) StopCoroutine(_vignetteRoutine);
             _vignetteRoutine = StartCoroutine(VignettePulseRoutine(peakAlpha, duration));
+        }
+
+        private IEnumerator AttackPunchRoutine(Vector2 dir, float magnitude, float duration)
+        {
+            float elapsed = 0f;
+            float peakTime = duration * 0.22f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                float weight;
+                if (elapsed <= peakTime)
+                {
+                    weight = Mathf.Sin((elapsed / Mathf.Max(0.001f, peakTime)) * Mathf.PI * 0.5f);
+                }
+                else
+                {
+                    float recoverT = Mathf.Clamp01((elapsed - peakTime) / Mathf.Max(0.001f, duration - peakTime));
+                    weight = Mathf.Pow(1f - recoverT, 2.4f);
+                }
+
+                _punchOffset = new Vector3(dir.x, dir.y, 0f) * (magnitude * weight);
+                yield return null;
+            }
+
+            _punchOffset = Vector3.zero;
+            _punchRoutine = null;
         }
 
         private IEnumerator VignettePulseRoutine(float peakAlpha, float duration)
@@ -180,13 +282,28 @@ namespace Zindan.Stage
             _assistBeamRoutine = null;
         }
 
-        private IEnumerator HitstopRoutine(float realtimeSeconds)
+        private IEnumerator HitstopRoutine(float realtimeSeconds, float scale)
         {
-            float previousScale = Time.timeScale;
-            Time.timeScale = 0.04f;
+            Time.timeScale = scale;
             yield return new WaitForSecondsRealtime(realtimeSeconds);
-            Time.timeScale = previousScale > 0f ? previousScale : 1f;
+            RestoreTimeScale();
             _hitstopRoutine = null;
+        }
+
+        private void RestoreTimeScale()
+        {
+            if (!_isInHitstop) return;
+            Time.timeScale = _savedTimeScale > 0f ? _savedTimeScale : 1f;
+            _isInHitstop = false;
+            _hitstopEndUnscaled = 0f;
+        }
+
+        private void StopAllJuiceRoutines()
+        {
+            if (_vignetteRoutine != null) { StopCoroutine(_vignetteRoutine); _vignetteRoutine = null; }
+            if (_assistBeamRoutine != null) { StopCoroutine(_assistBeamRoutine); _assistBeamRoutine = null; }
+            if (_hitstopRoutine != null) { StopCoroutine(_hitstopRoutine); _hitstopRoutine = null; }
+            if (_punchRoutine != null) { StopCoroutine(_punchRoutine); _punchRoutine = null; }
         }
     }
 }

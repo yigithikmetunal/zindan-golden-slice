@@ -23,6 +23,8 @@ namespace Zindan.UI
         [SerializeField] private GameJuiceController juiceController;
         [SerializeField] private GoldenSliceAudioManager audioManager;
         [SerializeField] private GrimoireUiSprites uiSprites;
+        [SerializeField] private AttackVfxOverlay attackVfxOverlay;
+        [SerializeField] private FloatingCalloutUI floatingCalloutUI;
 
         [Header("Top-Left Threat Clock & Top-Right Slim Pills")]
         [SerializeField] private Image clockRadialFill;
@@ -218,28 +220,157 @@ namespace Zindan.UI
         private CommandExecutionResult RunCommand(IGameCommand cmd)
         {
             var res = CommandProcessor.Execute(_state, cmd, _rng, _scenario);
-            ReactToEvents(res.Events);
+            string lungeHeroId = ReactToEvents(res.Events);
             RefreshAll();
+            if (!string.IsNullOrEmpty(lungeHeroId))
+            {
+                partyStripUI?.PlayAttackLunge(lungeHeroId);
+            }
             return res;
         }
 
-        private void ReactToEvents(List<string> events)
+        private static string ToRoleKey(HeroRole role)
         {
-            if (events == null) return;
+            switch (role)
+            {
+                case HeroRole.Warrior: return "warrior";
+                case HeroRole.Mage: return "mage";
+                case HeroRole.Scout: return "scout";
+                case HeroRole.Alchemist: return "alchemist";
+                default: return "warrior";
+            }
+        }
+
+        private static AttackStyle ToAttackStyle(HeroRole role)
+        {
+            switch (role)
+            {
+                case HeroRole.Warrior: return AttackStyle.WarriorSlash;
+                case HeroRole.Mage: return AttackStyle.MageBolt;
+                case HeroRole.Scout: return AttackStyle.ScoutArrow;
+                case HeroRole.Alchemist: return AttackStyle.AlchemistFlask;
+                default: return AttackStyle.WarriorSlash;
+            }
+        }
+
+        private string ReactToEvents(List<string> events)
+        {
+            if (events == null || events.Count == 0) return null;
+
+            string actorId = !string.IsNullOrEmpty(_state?.PendingRoll?.ActorId)
+                ? _state.PendingRoll.ActorId
+                : _selectedActorId;
+            CharacterState actor = _state?.GetCharacter(actorId);
+            HeroRole actorRole = actor != null ? actor.Role : HeroRole.Warrior;
+            string roleKey = ToRoleKey(actorRole);
+            AttackStyle attackStyle = ToAttackStyle(actorRole);
+
+            var cam = Camera.main;
+            Vector2 targetPos = (cam != null && npcPresenter != null)
+                ? (Vector2)cam.WorldToScreenPoint(npcPresenter.PortraitWorldPosition)
+                : new Vector2(Screen.width * 0.36f, Screen.height * 0.62f);
+            Vector2 fromPos = partyStripUI != null
+                ? partyStripUI.GetCharacterScreenPosition(actorId)
+                : new Vector2(Screen.width * 0.25f, Screen.height * 0.14f);
+            Vector2 attackDir = (targetPos - fromPos).sqrMagnitude > 0.01f
+                ? (targetPos - fromPos).normalized
+                : new Vector2(0.3f, 1f).normalized;
+
+            bool hasScarOrOut = false;
+            bool hasEnemyCounterInBatch = false;
+            bool hasHeroAttackInBatch = false;
+            for (int i = 0; i < events.Count; i++)
+            {
+                string e = events[i];
+                if (e.StartsWith("SCAR_AWARDED:") || e.StartsWith("CHARACTER_PERMANENTLY_OUT:"))
+                    hasScarOrOut = true;
+                else if (e == "ROLL_FAILURE" || e.StartsWith("ENEMY_LOCKED_DIE:") || e.StartsWith("ENEMY_POISONED_DIE:"))
+                    hasEnemyCounterInBatch = true;
+                else if (e == "ROLL_FULL_SUCCESS" || e == "ROLL_PARTIAL_SUCCESS")
+                    hasHeroAttackInBatch = true;
+            }
+
+            bool heroAttackPlayed = false;
+            bool enemyCounterPlayed = false;
+            bool hitstopPlayed = false;
+            string lungeHeroId = null;
+
             foreach (var ev in events)
             {
-                if (ev.StartsWith("CLOCK_ADVANCED:"))
+                if (ev == "ROLL_FULL_SUCCESS")
+                {
+                    bool isCrit = _state != null && _state.PendingRoll != null && _state.PendingRoll.RawRoll == 20;
+                    CalloutKind kind = isCrit ? CalloutKind.CritHit : CalloutKind.FullHit;
+                    float hitstop = (!hitstopPlayed && !hasScarOrOut) ? (isCrit ? 0.08f : 0.045f) : 0f;
+
+                    audioManager?.PlayRoleAttackSfx(roleKey, isCrit);
+                    attackVfxOverlay?.PlayAttack(attackStyle, fromPos, targetPos, isCrit);
+                    npcPresenter?.PlayHitReaction(-1f, isCrit);
+                    juiceController?.PlayAttackPunch(attackDir, isCrit ? 0.24f : 0.15f, isCrit ? 0.24f : 0.18f, hitstop);
+                    floatingCalloutUI?.ShowOutcomeCallout(kind, targetPos);
+                    heroAttackPlayed = true;
+                    lungeHeroId = actorId;
+                    if (hitstop > 0f) hitstopPlayed = true;
+                }
+                else if (ev == "ROLL_PARTIAL_SUCCESS")
+                {
+                    audioManager?.PlayRoleAttackSfx(roleKey, false);
+                    attackVfxOverlay?.PlayAttack(attackStyle, fromPos, targetPos, false);
+                    npcPresenter?.PlayHitReaction(-1f, false);
+                    juiceController?.PlayAttackPunch(attackDir, 0.10f, 0.15f, 0f);
+                    floatingCalloutUI?.ShowOutcomeCallout(CalloutKind.PartialHit, targetPos);
+                    heroAttackPlayed = true;
+                    lungeHeroId = actorId;
+                }
+                else if (ev == "ROLL_FAILURE")
+                {
+                    float failHitstop = (!hitstopPlayed && !hasScarOrOut) ? 0.04f : 0f;
+
+                    if (!enemyCounterPlayed)
+                    {
+                        enemyCounterPlayed = true;
+                        audioManager?.PlayEnemyCounterSfx();
+                        attackVfxOverlay?.PlayAttack(AttackStyle.EnemyCounter, targetPos, fromPos, false);
+                        npcPresenter?.PlayCounterLunge(1f);
+                    }
+                    juiceController?.PlayAttackPunch(-attackDir, 0.18f, 0.20f, failHitstop);
+                    floatingCalloutUI?.ShowOutcomeCallout(CalloutKind.Evaded, targetPos);
+                    if (failHitstop > 0f) hitstopPlayed = true;
+                }
+                else if (ev.StartsWith("CLOCK_ADVANCED:"))
                 {
                     juiceController?.PlayClockAdvanceJuice(_state.ThreatClock.CurrentSegments);
                 }
                 else if (ev.StartsWith("SCAR_AWARDED:") || ev.StartsWith("CHARACTER_PERMANENTLY_OUT:"))
                 {
-                    juiceController?.PlayScarHitstopJuice();
-                    npcPresenter?.PlayTensionShakeAndFlash();
+                    if (!hitstopPlayed)
+                    {
+                        hitstopPlayed = true;
+                        juiceController?.PlayScarHitstopJuice();
+                    }
+                    if (!hasEnemyCounterInBatch && !enemyCounterPlayed && !hasHeroAttackInBatch)
+                    {
+                        npcPresenter?.PlayTensionShakeAndFlash();
+                    }
                 }
-                else if (ev.StartsWith("ENEMY_LOCKED_DIE:"))
+                else if (ev.StartsWith("ENEMY_LOCKED_DIE:") || ev.StartsWith("ENEMY_POISONED_DIE:"))
                 {
-                    npcPresenter?.PlayTensionShakeAndFlash();
+                    if (!enemyCounterPlayed)
+                    {
+                        enemyCounterPlayed = true;
+                        string[] parts = ev.Split(':');
+                        string ownerId = (parts.Length >= 2 && !string.IsNullOrEmpty(parts[1])) ? parts[1] : actorId;
+                        Vector2 counterTargetPos = partyStripUI != null
+                            ? partyStripUI.GetCharacterScreenPosition(ownerId)
+                            : fromPos;
+
+                        audioManager?.PlayEnemyCounterSfx();
+                        attackVfxOverlay?.PlayAttack(AttackStyle.EnemyCounter, targetPos, counterTargetPos, false);
+                        if (!heroAttackPlayed && !hasHeroAttackInBatch)
+                        {
+                            npcPresenter?.PlayCounterLunge(1f);
+                        }
+                    }
                 }
                 else if (ev.StartsWith("REGION_CHANGED:"))
                 {
@@ -256,6 +387,8 @@ namespace Zindan.UI
                     audioManager?.PlayAssistChime();
                 }
             }
+
+            return lungeHeroId;
         }
 
         private void HandleChoiceClicked(GoldenSliceSceneData scene, GoldenSliceChoiceData choice)
@@ -323,7 +456,7 @@ namespace Zindan.UI
                 regionController?.TransitionToRegion(scene.RegionId);
             }
 
-            npcPresenter?.ShowNpc(scene != null ? scene.SpeakerId : "npc_soren");
+            npcPresenter?.QueueShowNpc(scene != null ? scene.SpeakerId : "npc_soren");
             RefreshTopHud();
             partyStripUI?.Render(_state, _selectedActorId, _selectedSelfDieId);
 

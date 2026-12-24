@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Audio;
 
@@ -25,10 +26,18 @@ namespace Zindan.Audio
         [SerializeField] private AudioClip assistChimeClip;
         [SerializeField] private AudioClip clockBellClip;
         [SerializeField] private AudioClip scarImpactClip;
+        [SerializeField] private AudioClip warriorSlashClip;
+        [SerializeField] private AudioClip mageBoltClip;
+        [SerializeField] private AudioClip scoutArrowClip;
+        [SerializeField] private AudioClip alchemistFlaskClip;
+        [SerializeField] private AudioClip enemyCounterClip;
+
+        private readonly List<AudioClip> _proceduralClips = new List<AudioClip>();
 
         private AudioSource _ambienceSource;
         private AudioSource _heartbeatSource;
         private AudioSource _sfxSource;
+        private AudioSource _attackSfxSource;
 
         private float _targetAmbienceVol = 0.55f;
         private float _targetHeartbeatVol;
@@ -37,17 +46,23 @@ namespace Zindan.Audio
 
         private void Awake()
         {
-            if (tavernAmbienceClip == null) tavernAmbienceClip = ProceduralSfxFactory.CreateTavernStormAmbienceClip();
-            if (forestAmbienceClip == null) forestAmbienceClip = ProceduralSfxFactory.CreateForestWindAmbienceClip();
-            if (heartbeatClip == null) heartbeatClip = ProceduralSfxFactory.CreateHeartbeatClip();
-            if (diceRollClip == null) diceRollClip = ProceduralSfxFactory.CreateDiceRollClip();
-            if (assistChimeClip == null) assistChimeClip = ProceduralSfxFactory.CreateAssistChimeClip();
-            if (clockBellClip == null) clockBellClip = ProceduralSfxFactory.CreateClockBellClip();
-            if (scarImpactClip == null) scarImpactClip = ProceduralSfxFactory.CreateScarImpactClip();
+            if (tavernAmbienceClip == null) tavernAmbienceClip = RegisterProcedural(ProceduralSfxFactory.CreateTavernStormAmbienceClip());
+            if (forestAmbienceClip == null) forestAmbienceClip = RegisterProcedural(ProceduralSfxFactory.CreateForestWindAmbienceClip());
+            if (heartbeatClip == null) heartbeatClip = RegisterProcedural(ProceduralSfxFactory.CreateHeartbeatClip());
+            if (diceRollClip == null) diceRollClip = RegisterProcedural(ProceduralSfxFactory.CreateDiceRollClip());
+            if (assistChimeClip == null) assistChimeClip = RegisterProcedural(ProceduralSfxFactory.CreateAssistChimeClip());
+            if (clockBellClip == null) clockBellClip = RegisterProcedural(ProceduralSfxFactory.CreateClockBellClip());
+            if (scarImpactClip == null) scarImpactClip = RegisterProcedural(ProceduralSfxFactory.CreateScarImpactClip());
+            if (warriorSlashClip == null) warriorSlashClip = RegisterProcedural(ProceduralSfxFactory.CreateWarriorSlashClip());
+            if (mageBoltClip == null) mageBoltClip = RegisterProcedural(ProceduralSfxFactory.CreateMageBoltClip());
+            if (scoutArrowClip == null) scoutArrowClip = RegisterProcedural(ProceduralSfxFactory.CreateScoutArrowClip());
+            if (alchemistFlaskClip == null) alchemistFlaskClip = RegisterProcedural(ProceduralSfxFactory.CreateAlchemistFlaskClip());
+            if (enemyCounterClip == null) enemyCounterClip = RegisterProcedural(ProceduralSfxFactory.CreateEnemyCounterClip());
 
             _ambienceSource = CreateSource("AmbienceSource", ambienceGroup, loop: true);
             _heartbeatSource = CreateSource("HeartbeatSource", heartbeatGroup, loop: true);
             _sfxSource = CreateSource("SfxSource", sfxGroup, loop: false);
+            _attackSfxSource = CreateSource("AttackSfxSource", sfxGroup, loop: false);
 
             _ambienceSource.clip = tavernAmbienceClip;
             _ambienceSource.volume = _targetAmbienceVol;
@@ -56,6 +71,30 @@ namespace Zindan.Audio
             _heartbeatSource.clip = heartbeatClip;
             _heartbeatSource.volume = 0f;
             _heartbeatSource.Play();
+        }
+
+        private void OnDestroy()
+        {
+            if (_ambienceCrossfadeRoutine != null)
+            {
+                StopCoroutine(_ambienceCrossfadeRoutine);
+                _ambienceCrossfadeRoutine = null;
+            }
+
+            for (int i = 0; i < _proceduralClips.Count; i++)
+            {
+                if (_proceduralClips[i] != null)
+                {
+                    Destroy(_proceduralClips[i]);
+                }
+            }
+            _proceduralClips.Clear();
+        }
+
+        private AudioClip RegisterProcedural(AudioClip clip)
+        {
+            if (clip != null) _proceduralClips.Add(clip);
+            return clip;
         }
 
         private void Update()
@@ -123,9 +162,62 @@ namespace Zindan.Audio
         public void PlayClockBell() => PlaySfx(clockBellClip, 0.9f);
         public void PlayScarImpact() => PlaySfx(scarImpactClip, 1.0f);
 
+        public void PlayRoleAttackSfx(string roleKey, bool isCritical = false)
+        {
+            string normalized = string.IsNullOrWhiteSpace(roleKey)
+                ? "warrior"
+                : roleKey.Trim().ToLowerInvariant();
+
+            AudioClip clip;
+            switch (normalized)
+            {
+                case "warrior":
+                case "kael":
+                    clip = warriorSlashClip;
+                    break;
+                case "mage":
+                case "mira":
+                    clip = mageBoltClip;
+                    break;
+                case "scout":
+                case "doran":
+                    clip = scoutArrowClip;
+                    break;
+                case "alchemist":
+                case "vex":
+                    clip = alchemistFlaskClip;
+                    break;
+                default:
+                    clip = warriorSlashClip;
+                    break;
+            }
+
+            float vol = isCritical ? 1.0f : 0.86f;
+            float pitch = isCritical ? 1.12f : 1.0f;
+            PlayAttackSfx(clip, vol, pitch);
+        }
+
+        public void PlayEnemyCounterSfx() => PlayAttackSfx(enemyCounterClip, 0.92f, 0.96f);
+
         private void PlaySfx(AudioClip clip, float vol)
         {
             if (clip != null && _sfxSource != null)
+            {
+                _sfxSource.PlayOneShot(clip, vol);
+            }
+        }
+
+        private void PlayAttackSfx(AudioClip clip, float vol, float pitch)
+        {
+            if (clip == null) return;
+            if (_attackSfxSource != null)
+            {
+                _attackSfxSource.pitch = pitch;
+                _attackSfxSource.PlayOneShot(clip, vol);
+                return;
+            }
+
+            if (_sfxSource != null)
             {
                 _sfxSource.PlayOneShot(clip, vol);
             }

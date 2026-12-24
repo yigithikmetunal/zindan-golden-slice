@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
@@ -17,7 +18,14 @@ namespace Zindan.UI
         [SerializeField] private Transform cardsRoot;
         [SerializeField] private GrimoireUiSprites uiSprites;
 
+        private const float LungeDuration = 0.26f;
+
         private readonly Dictionary<string, RectTransform> _cardRects = new Dictionary<string, RectTransform>();
+        private Coroutine _lungeCoroutine;
+        private RectTransform _lungeRect;
+        private float _lungeBaseY;
+        private Quaternion _lungeBaseRot = Quaternion.identity;
+        private bool _lungeHasCapturedBase;
 
         public event Action<string> OnCharacterSelected;
         public event Action<string, string> OnSelfDieSelected;
@@ -26,6 +34,16 @@ namespace Zindan.UI
         public event Action<string> OnKaelBoostRequested;
         public event Action OnMiraMergeRequested;
         public event Action<string> OnVexReviveRequested;
+
+        private void OnDisable()
+        {
+            StopAttackLunge();
+        }
+
+        private void OnDestroy()
+        {
+            StopAttackLunge();
+        }
 
         public Vector2 GetCharacterScreenPosition(string characterId)
         {
@@ -36,10 +54,30 @@ namespace Zindan.UI
             return new Vector2(Screen.width * 0.3f, 90f);
         }
 
+        public void PlayAttackLunge(string characterId, float distanceY = 24f, float tiltDeg = 4f)
+        {
+            StopAttackLunge();
+            if (!isActiveAndEnabled || string.IsNullOrEmpty(characterId))
+            {
+                return;
+            }
+
+            if (!_cardRects.TryGetValue(characterId, out var rect) || rect == null)
+            {
+                return;
+            }
+
+            _lungeRect = rect;
+            _lungeHasCapturedBase = false;
+            _lungeCoroutine = StartCoroutine(AttackLungeRoutine(characterId, rect, distanceY, tiltDeg));
+        }
+
         public void Render(PartyState state, string selectedActorId, string selectedSelfDieId)
         {
             if (cardsRoot == null || state == null) return;
             if (uiSprites == null) uiSprites = GrimoireUiSprites.LoadDefault();
+
+            StopAttackLunge();
 
             for (int i = cardsRoot.childCount - 1; i >= 0; i--)
                 Destroy(cardsRoot.GetChild(i).gameObject);
@@ -53,6 +91,93 @@ namespace Zindan.UI
                 bool isActive = c.Id == selectedActorId;
                 CreateHeroCard(c, isActive, selectedSelfDieId, vexStanding);
             }
+        }
+
+        private IEnumerator AttackLungeRoutine(string characterId, RectTransform targetRect, float distanceY, float tiltDeg)
+        {
+            yield return null;
+
+            if (!_cardRects.TryGetValue(characterId, out var rect) || rect == null || rect != targetRect)
+            {
+                ClearLungeState();
+                yield break;
+            }
+
+            if (cardsRoot is RectTransform cardsRect)
+            {
+                LayoutRebuilder.ForceRebuildLayoutImmediate(cardsRect);
+            }
+
+            _lungeBaseY = rect.localPosition.y;
+            _lungeBaseRot = rect.localRotation;
+            _lungeHasCapturedBase = true;
+
+            float elapsed = 0f;
+            while (elapsed < LungeDuration)
+            {
+                if (!_cardRects.TryGetValue(characterId, out rect) || rect == null || rect != targetRect)
+                {
+                    ClearLungeState();
+                    yield break;
+                }
+
+                float t = Mathf.Clamp01(elapsed / LungeDuration);
+                float factor;
+                if (t < 0.35f)
+                {
+                    float u = t / 0.35f;
+                    factor = 1f - (1f - u) * (1f - u);
+                }
+                else
+                {
+                    float u = (t - 0.35f) / 0.65f;
+                    factor = 1f - (u * u * (3f - 2f * u));
+                }
+
+                Vector3 pos = rect.localPosition;
+                pos.y = _lungeBaseY + distanceY * factor;
+                rect.localPosition = pos;
+                rect.localRotation = _lungeBaseRot * Quaternion.Euler(0f, 0f, tiltDeg * factor);
+
+                elapsed += Time.unscaledDeltaTime;
+                yield return null;
+            }
+
+            if (_cardRects.TryGetValue(characterId, out rect) && rect != null && rect == targetRect)
+            {
+                Vector3 pos = rect.localPosition;
+                pos.y = _lungeBaseY;
+                rect.localPosition = pos;
+                rect.localRotation = _lungeBaseRot;
+            }
+
+            ClearLungeState();
+        }
+
+        private void StopAttackLunge()
+        {
+            if (_lungeCoroutine != null)
+            {
+                StopCoroutine(_lungeCoroutine);
+                _lungeCoroutine = null;
+            }
+
+            if (_lungeHasCapturedBase && _lungeRect != null)
+            {
+                Vector3 pos = _lungeRect.localPosition;
+                pos.y = _lungeBaseY;
+                _lungeRect.localPosition = pos;
+                _lungeRect.localRotation = _lungeBaseRot;
+            }
+
+            ClearLungeState();
+        }
+
+        private void ClearLungeState()
+        {
+            _lungeCoroutine = null;
+            _lungeRect = null;
+            _lungeHasCapturedBase = false;
         }
 
         private void CreateHeroCard(CharacterState c, bool isActive, string selectedDieId, bool vexStanding)
@@ -157,6 +282,7 @@ namespace Zindan.UI
             hpBarBg.transform.SetParent(cardGo.transform, false);
             var hpBgImg = hpBarBg.AddComponent<Image>();
             hpBgImg.color = new Color(0.06f, 0.04f, 0.04f, 0.94f);
+            hpBgImg.raycastTarget = false;
             hpBarBg.AddComponent<LayoutElement>().minHeight = 14f;
 
             var hpFillGo = new GameObject("Fill");
@@ -166,6 +292,7 @@ namespace Zindan.UI
             hpFill.type = Image.Type.Filled;
             hpFill.fillMethod = Image.FillMethod.Horizontal;
             hpFill.fillAmount = c.MaxHp > 0 ? Mathf.Clamp01((float)c.Hp / c.MaxHp) : 0f;
+            hpFill.raycastTarget = false;
             Stretch(hpFill.rectTransform, 2f);
 
             if (uiSprites != null && uiSprites.hpBarFrame != null)
