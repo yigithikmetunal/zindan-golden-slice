@@ -29,6 +29,8 @@ namespace Zindan.Editor
         private const string ScenesDir = "Assets/_Project/Scenes";
 
         private const string LitMatPath = EnvDir + "/ZindanSpriteLit2D.mat";
+        private const string UnlitMatPath = EnvDir + "/ZindanSpriteUnlit2D.mat";
+        private const string ScenarioJsonAssetPath = "Assets/_Project/Data/story_golden_slice.json";
         private const string ParticleMatPath = UiArtDir + "/ZindanParticleGlow.mat";
         private const string ParticleGlowTexPath = UiArtDir + "/pfx_soft_glow.png";
         private const string TurkishFontAssetPath = ResourcesDir + "/ZindanTurkishSDF.asset";
@@ -76,6 +78,7 @@ namespace Zindan.Editor
             }
 
             Material litMat = CreateOrLoadLitMaterial();
+            Material unlitMat = CreateOrLoadUnlitMaterial();
             Texture2D particleGlowTex = GenerateSoftParticleGlowTexture(ParticleGlowTexPath);
             Material particleMat = CreateOrLoadParticleGlowMaterial(particleGlowTex);
             Sprite whiteSprite = GenerateSolidSprite(UiArtDir + "/ui_solid.png", Color.white);
@@ -188,6 +191,7 @@ namespace Zindan.Editor
             Wire(npcPresenter, "alaricSprite", alaricSprite);
             Wire(npcPresenter, "vaelenSprite", vaelenSprite);
             Wire(npcPresenter, "npcFocusLight", npcLight);
+            Wire(npcPresenter, "unlitFlashTemplateMaterial", unlitMat);
             WireFloat(npcPresenter, "focusLightActiveIntensity", 0.85f);
             WireVector3(npcPresenter, "restingLocalPosition", npcPos);
 
@@ -300,7 +304,7 @@ namespace Zindan.Editor
             clkText.richText = true;
             clkText.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
 
-            // ---- B. TOP-RIGHT SLIM UTILITY RIBBON (470 x 44) ----
+            // ---- B. TOP-RIGHT SLIM UTILITY RIBBON (562 x 44) ----
             var topRight = new GameObject("TopRightUtilityBar");
             topRight.transform.SetParent(canvasGo.transform, false);
             var trRect = topRight.AddComponent<RectTransform>();
@@ -308,7 +312,7 @@ namespace Zindan.Editor
             trRect.anchorMax = new Vector2(1f, 1f);
             trRect.pivot = new Vector2(1f, 1f);
             trRect.anchoredPosition = new Vector2(-24f, -18f);
-            trRect.sizeDelta = new Vector2(475f, 44f);
+            trRect.sizeDelta = new Vector2(562f, 44f);
             trRect.localScale = Vector3.one;
             var trHlg = topRight.AddComponent<HorizontalLayoutGroup>();
             trHlg.spacing = 8f;
@@ -320,6 +324,7 @@ namespace Zindan.Editor
             var (modeBtn, modeLbl) = CreatePillButton(topRight.transform, "Mod: SOLO", grimoireSprites.slimPill, 134f, 40f, crispFont);
             var (fastBtn, fastLbl) = CreatePillButton(topRight.transform, "Hızlı Zar: KAPALI", grimoireSprites.slimPill, 162f, 40f, crispFont);
             var (stanceCycleBtn, stanceCycleLbl) = CreatePillButton(topRight.transform, "Duruş: DENGELİ", grimoireSprites.slimPill, 162f, 40f, crispFont);
+            var (quitBtn, _) = CreatePillButton(topRight.transform, "Çıkış", grimoireSprites.slimPill, 78f, 40f, crispFont);
 
             // ---- C. RIGHT-SIDE CHARRED GRIMOIRE STORY & VOTE PAGE (475 x 680) ----
             var storyPanel = CreateSlicedPanel(canvasGo.transform, "GrimoireStoryPage", grimoireSprites.parchmentPanel, ObsidianTheme.ParchmentTint);
@@ -594,8 +599,10 @@ namespace Zindan.Editor
             WireFloat(regionCtrl, "parallaxBleedFactor", ParallaxBleedFactor);
 
             // ---- SESSION CONTROLLER ----
+            var scenarioAsset = AssetDatabase.LoadAssetAtPath<TextAsset>(ScenarioJsonAssetPath);
             var ctrlGo = new GameObject("GoldenSliceController");
             var ctrl = ctrlGo.AddComponent<GoldenSliceController>();
+            Wire(ctrl, "scenarioJsonAsset", scenarioAsset);
             Wire(ctrl, "npcPresenter", npcPresenter);
             Wire(ctrl, "regionController", regionCtrl);
             Wire(ctrl, "juiceController", juiceCtrl);
@@ -611,6 +618,7 @@ namespace Zindan.Editor
             Wire(ctrl, "fastRollToggleLabel", fastLbl);
             Wire(ctrl, "stanceCycleButton", stanceCycleBtn);
             Wire(ctrl, "stanceCycleLabel", stanceCycleLbl);
+            Wire(ctrl, "quitButton", quitBtn);
             Wire(ctrl, "speakerHeaderText", speakerText);
             Wire(ctrl, "sceneTitleText", titleText);
             Wire(ctrl, "narrativeBodyText", bodyText);
@@ -623,6 +631,7 @@ namespace Zindan.Editor
             string scenePath = ScenesDir + "/GoldenSlice_KulGecesi.unity";
             EditorSceneManager.MarkSceneDirty(scene);
             bool saved = EditorSceneManager.SaveScene(scene, scenePath);
+            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(scenePath, true) };
             AssetDatabase.SaveAssets();
             Debug.Log($"[Zindan] Tabletop Grimoire UI & Golden Slice scene saved ({saved}) at {scenePath}!");
         }
@@ -883,6 +892,16 @@ namespace Zindan.Editor
             Shader shader = Shader.Find("Universal Render Pipeline/2D/Sprite-Lit-Default") ?? Shader.Find("Sprites/Default");
             mat = new Material(shader);
             AssetDatabase.CreateAsset(mat, LitMatPath);
+            return mat;
+        }
+
+        private static Material CreateOrLoadUnlitMaterial()
+        {
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(UnlitMatPath);
+            if (mat != null) return mat;
+            Shader shader = Shader.Find("Universal Render Pipeline/2D/Sprite-Unlit-Default") ?? Shader.Find("Sprites/Default");
+            mat = new Material(shader);
+            AssetDatabase.CreateAsset(mat, UnlitMatPath);
             return mat;
         }
 

@@ -18,6 +18,7 @@ namespace Zindan.UI
     public sealed class GoldenSliceController : MonoBehaviour
     {
         [Header("Stage, Audio & UI Sprites")]
+        [SerializeField] private TextAsset scenarioJsonAsset;
         [SerializeField] private NpcStagePresenter npcPresenter;
         [SerializeField] private StageRegionController regionController;
         [SerializeField] private GameJuiceController juiceController;
@@ -39,6 +40,7 @@ namespace Zindan.UI
         [SerializeField] private Button stanceBalancedBtn;
         [SerializeField] private Button stanceDefensiveBtn;
         [SerializeField] private TextMeshProUGUI stanceStatusText;
+        [SerializeField] private Button quitButton;
 
         [Header("Right-Side Grimoire Story & Vote Page")]
         [SerializeField] private TextMeshProUGUI speakerHeaderText;
@@ -74,6 +76,19 @@ namespace Zindan.UI
             StartNewSlice(GamePlayMode.Solo);
         }
 
+        private void Update()
+        {
+            if (Input.GetKeyDown(KeyCode.Escape))
+            {
+                QuitGame();
+            }
+        }
+
+        private static void QuitGame()
+        {
+            Application.Quit();
+        }
+
         private void ApplyFontsToSceneLabels()
         {
             ObsidianTheme.ApplyCrispFont(clockValueText);
@@ -89,6 +104,12 @@ namespace Zindan.UI
 
         private void LoadScenario()
         {
+            if (scenarioJsonAsset != null && !string.IsNullOrEmpty(scenarioJsonAsset.text))
+            {
+                _scenario = ScenarioLoader.LoadFromJson(scenarioJsonAsset.text);
+                return;
+            }
+
             string path = Path.Combine(Application.dataPath, "_Project", "Data", "story_golden_slice.json");
             if (!File.Exists(path))
             {
@@ -163,6 +184,7 @@ namespace Zindan.UI
             if (stanceAggressiveBtn != null) stanceAggressiveBtn.onClick.AddListener(() => RunCommand(new SetStanceCommand { ActorId = _selectedActorId, Stance = CombatStance.Aggressive }));
             if (stanceBalancedBtn != null) stanceBalancedBtn.onClick.AddListener(() => RunCommand(new SetStanceCommand { ActorId = _selectedActorId, Stance = CombatStance.Balanced }));
             if (stanceDefensiveBtn != null) stanceDefensiveBtn.onClick.AddListener(() => RunCommand(new SetStanceCommand { ActorId = _selectedActorId, Stance = CombatStance.Defensive }));
+            if (quitButton != null) quitButton.onClick.AddListener(QuitGame);
 
             if (partyStripUI != null)
             {

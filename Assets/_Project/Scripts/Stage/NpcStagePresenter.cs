@@ -16,6 +16,7 @@ namespace Zindan.Stage
         [SerializeField] private Sprite alaricSprite;
         [SerializeField] private Sprite vaelenSprite;
         [SerializeField] private Light2D npcFocusLight;
+        [SerializeField] private Material unlitFlashTemplateMaterial;
         [SerializeField] private float focusLightActiveIntensity = 0.80f;
         [SerializeField] private Vector3 restingLocalPosition = new Vector3(-2.1f, -0.35f, 0f);
         [SerializeField] private float breathingAmplitude = 0.012f;
@@ -46,14 +47,26 @@ namespace Zindan.Stage
             }
             _targetLightIntensity = npcFocusLight != null ? focusLightActiveIntensity : 0f;
 
-            Shader unlitShader = Shader.Find("Universal Render Pipeline/2D/Sprite-Unlit-Default");
-            if (unlitShader == null) unlitShader = Shader.Find("Sprites/Default");
-            if (unlitShader != null)
+            if (unlitFlashTemplateMaterial != null)
             {
-                _flashMaterial = new Material(unlitShader)
+                _flashMaterial = new Material(unlitFlashTemplateMaterial)
                 {
-                    name = "Runtime_NpcWhiteFlash"
+                    name = "Runtime_NpcWhiteFlash",
+                    hideFlags = HideFlags.DontSave
                 };
+            }
+            else
+            {
+                Shader unlitShader = Shader.Find("Universal Render Pipeline/2D/Sprite-Unlit-Default");
+                if (unlitShader == null) unlitShader = Shader.Find("Sprites/Default");
+                if (unlitShader != null)
+                {
+                    _flashMaterial = new Material(unlitShader)
+                    {
+                        name = "Runtime_NpcWhiteFlash",
+                        hideFlags = HideFlags.DontSave
+                    };
+                }
             }
         }
 
