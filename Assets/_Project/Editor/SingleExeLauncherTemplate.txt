@@ -1,0 +1,266 @@
+using System;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.IO.Compression;
+using System.Reflection;
+using System.Threading;
+using System.Windows.Forms;
+
+[assembly: AssemblyTitle("Zindan - Kul Gecesi")]
+[assembly: AssemblyDescription("Zindan - Kul Gecesi (Windows x64)")]
+[assembly: AssemblyCompany("ZindanFRP")]
+[assembly: AssemblyProduct("Zindan - Kul Gecesi")]
+[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyFileVersion("1.0.0.0")]
+
+namespace ZindanLauncher
+{
+    internal sealed class BootstrapForm : Form
+    {
+        private readonly Label _statusLabel;
+        private readonly ProgressBar _progressBar;
+        private readonly string _runtimeDir;
+        private readonly string _innerExe;
+        private readonly string _readyFile;
+        private Exception _error;
+
+        public bool Succeeded { get; private set; }
+
+        public BootstrapForm(string runtimeDir, string innerExe, string readyFile)
+        {
+            _runtimeDir = runtimeDir;
+            _innerExe = innerExe;
+            _readyFile = readyFile;
+
+            Text = "Zindan - Kul Gecesi";
+            Width = 390;
+            Height = 122;
+            FormBorderStyle = FormBorderStyle.None;
+            StartPosition = FormStartPosition.CenterScreen;
+            BackColor = Color.FromArgb(14, 13, 17);
+            TopMost = true;
+            DoubleBuffered = true;
+
+            Panel border = new Panel();
+            border.Dock = DockStyle.Fill;
+            border.Padding = new Padding(18, 16, 18, 16);
+            border.BackColor = Color.FromArgb(14, 13, 17);
+            border.Paint += OnBorderPaint;
+            Controls.Add(border);
+
+            Label titleLabel = new Label();
+            titleLabel.Text = "ZİNDAN — KÜL GECESİ";
+            titleLabel.Font = new Font("Georgia", 13f, FontStyle.Bold);
+            titleLabel.ForeColor = Color.FromArgb(200, 155, 60);
+            titleLabel.AutoSize = false;
+            titleLabel.Bounds = new Rectangle(18, 14, 354, 28);
+            border.Controls.Add(titleLabel);
+
+            _statusLabel = new Label();
+            _statusLabel.Text = "İlk çalıştırma hazırlanıyor, lütfen bekleyin...";
+            _statusLabel.Font = new Font("Segoe UI", 9.5f, FontStyle.Regular);
+            _statusLabel.ForeColor = Color.FromArgb(230, 225, 214);
+            _statusLabel.AutoSize = false;
+            _statusLabel.Bounds = new Rectangle(18, 46, 354, 24);
+            border.Controls.Add(_statusLabel);
+
+            _progressBar = new ProgressBar();
+            _progressBar.Minimum = 0;
+            _progressBar.Maximum = 100;
+            _progressBar.Value = 0;
+            _progressBar.Style = ProgressBarStyle.Continuous;
+            _progressBar.Bounds = new Rectangle(18, 78, 354, 20);
+            border.Controls.Add(_progressBar);
+
+            Shown += OnFormShown;
+        }
+
+        private void OnBorderPaint(object sender, PaintEventArgs e)
+        {
+            Control c = sender as Control;
+            if (c == null) return;
+            using (Pen pen = new Pen(Color.FromArgb(200, 155, 60), 2f))
+            {
+                e.Graphics.DrawRectangle(pen, 1, 1, c.Width - 2, c.Height - 2);
+            }
+        }
+
+        private void OnFormShown(object sender, EventArgs e)
+        {
+            Thread worker = new Thread(ExtractPayload);
+            worker.IsBackground = true;
+            worker.Start();
+        }
+
+        private void ExtractPayload()
+        {
+            try
+            {
+                if (!Directory.Exists(_runtimeDir))
+                {
+                    Directory.CreateDirectory(_runtimeDir);
+                }
+
+                string rootFull = Path.GetFullPath(_runtimeDir);
+                if (!rootFull.EndsWith(Path.DirectorySeparatorChar.ToString()))
+                {
+                    rootFull += Path.DirectorySeparatorChar;
+                }
+
+                Assembly asm = Assembly.GetExecutingAssembly();
+                using (Stream stream = asm.GetManifestResourceStream("ZindanPayload.zip"))
+                {
+                    if (stream == null)
+                    {
+                        throw new InvalidOperationException("Oyun paketi bulunamadı.");
+                    }
+
+                    using (ZipArchive archive = new ZipArchive(stream, ZipArchiveMode.Read))
+                    {
+                        int total = archive.Entries.Count;
+                        if (total < 1) total = 1;
+                        int done = 0;
+                        int lastPct = -1;
+
+                        foreach (ZipArchiveEntry entry in archive.Entries)
+                        {
+                            done++;
+                            string relative = entry.FullName.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar);
+                            if (string.IsNullOrEmpty(relative)) continue;
+
+                            string destPath = Path.GetFullPath(Path.Combine(rootFull, relative));
+                            if (!destPath.StartsWith(rootFull, StringComparison.OrdinalIgnoreCase))
+                            {
+                                continue;
+                            }
+
+                            if (string.IsNullOrEmpty(entry.Name) || relative.EndsWith(Path.DirectorySeparatorChar.ToString()))
+                            {
+                                if (!Directory.Exists(destPath)) Directory.CreateDirectory(destPath);
+                                continue;
+                            }
+
+                            string parent = Path.GetDirectoryName(destPath);
+                            if (!string.IsNullOrEmpty(parent) && !Directory.Exists(parent))
+                            {
+                                Directory.CreateDirectory(parent);
+                            }
+
+                            using (Stream entryStream = entry.Open())
+                            using (FileStream fs = new FileStream(destPath, FileMode.Create, FileAccess.Write, FileShare.None))
+                            {
+                                entryStream.CopyTo(fs);
+                            }
+
+                            int pct = (int)((done * 100L) / total);
+                            if (pct != lastPct)
+                            {
+                                lastPct = pct;
+                                UpdateProgress(pct);
+                            }
+                        }
+                    }
+                }
+
+                File.WriteAllText(_readyFile, DateTime.UtcNow.ToString("o"));
+                Succeeded = File.Exists(_innerExe);
+            }
+            catch (Exception ex)
+            {
+                _error = ex;
+                Succeeded = false;
+            }
+
+            if (!IsDisposed && IsHandleCreated)
+            {
+                try
+                {
+                    BeginInvoke(new MethodInvoker(FinishOnUi));
+                }
+                catch
+                {
+                    // Form already closing.
+                }
+            }
+        }
+
+        private void UpdateProgress(int pct)
+        {
+            if (IsDisposed || !IsHandleCreated) return;
+            try
+            {
+                BeginInvoke(new MethodInvoker(delegate
+                {
+                    int clamped = pct;
+                    if (clamped < 0) clamped = 0;
+                    if (clamped > 100) clamped = 100;
+                    _progressBar.Value = clamped;
+                    _statusLabel.Text = string.Format("Oyun dosyaları hazırlanıyor... %{0}", clamped);
+                }));
+            }
+            catch
+            {
+                // Ignore UI shutdown race.
+            }
+        }
+
+        private void FinishOnUi()
+        {
+            if (_error != null)
+            {
+                MessageBox.Show(
+                    "Oyun hazırlanırken bir hata oluştu:\n" + _error.Message,
+                    "Zindan - Kul Gecesi",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            Close();
+        }
+    }
+
+    internal static class Program
+    {
+        private const string BuildHash = "{{BUILD_HASH}}";
+
+        [STAThread]
+        private static void Main()
+        {
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+
+            string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            string runtimeDir = Path.Combine(localApp, "ZindanFRP", "KulGecesi_Runtime", "v1_" + BuildHash);
+            string innerExe = Path.Combine(runtimeDir, "Zindan_KulGecesi.exe");
+            string unityDll = Path.Combine(runtimeDir, "UnityPlayer.dll");
+            string readyFile = Path.Combine(runtimeDir, ".ready");
+
+            bool alreadyExtracted = File.Exists(readyFile) && File.Exists(innerExe) && File.Exists(unityDll);
+            if (!alreadyExtracted)
+            {
+                using (BootstrapForm form = new BootstrapForm(runtimeDir, innerExe, readyFile))
+                {
+                    Application.Run(form);
+                    if (!form.Succeeded) return;
+                }
+            }
+
+            try
+            {
+                ProcessStartInfo psi = new ProcessStartInfo();
+                psi.FileName = innerExe;
+                psi.WorkingDirectory = runtimeDir;
+                psi.UseShellExecute = true;
+                Process.Start(psi);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    "Oyun başlatılamadı:\n" + ex.Message,
+                    "Zindan - Kul Gecesi",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+        }
+    }
+}

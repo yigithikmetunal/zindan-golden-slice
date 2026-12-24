@@ -1,18 +1,27 @@
+using System;
+using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
+using System.Security.Cryptography;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
+using Debug = UnityEngine.Debug;
 
 namespace Zindan.Editor
 {
     /// <summary>
-    /// Builds a standalone Windows x64 executable package for sharing without requiring Unity.
+    /// Builds both the standard Windows x64 folder build and a portable single-file
+    /// Zindan_KulGecesi_TekDosya.exe requiring no Unity installation or extra DLLs.
     /// </summary>
     public static class GoldenSliceStandaloneBuilder
     {
         private const string ScenePath = "Assets/_Project/Scenes/GoldenSlice_KulGecesi.unity";
         private const string OutputDir = "Builds/Zindan_KulGecesi";
         private const string OutputExePath = OutputDir + "/Zindan_KulGecesi.exe";
+        private const string SingleExePath = "Builds/Zindan_KulGecesi_TekDosya.exe";
+        private const string LauncherTemplatePath = "Assets/_Project/Editor/SingleExeLauncherTemplate.txt";
+        private const string CscExePath = @"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe";
 
         [MenuItem("Tools/Zindan/Build Windows EXE Package")]
         public static void BuildWindows64Menu()
@@ -74,8 +83,78 @@ namespace Zindan.Editor
             {
                 CleanupExtraBuildFolders(OutputDir);
                 WriteReadmeFile(OutputDir);
+                TryBuildSingleFileExe(OutputDir, SingleExePath);
             }
             return report;
+        }
+
+        private static void TryBuildSingleFileExe(string folderDir, string singleExeOut)
+        {
+            if (!File.Exists(CscExePath) || !File.Exists(LauncherTemplatePath))
+            {
+                Debug.LogWarning("[Zindan] Single-file EXE skipped: csc.exe or launcher template not found.");
+                return;
+            }
+
+            string tempDir = Path.Combine(Path.GetTempPath(), "ZindanSingleExe_" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(tempDir);
+            try
+            {
+                string flatZip = Path.Combine(tempDir, "payload_flat.zip");
+                ZipFile.CreateFromDirectory(Path.GetFullPath(folderDir), flatZip, System.IO.Compression.CompressionLevel.Optimal, false);
+
+                string hash;
+                using (var sha = SHA256.Create())
+                using (var fs = File.OpenRead(flatZip))
+                {
+                    byte[] digest = sha.ComputeHash(fs);
+                    hash = BitConverter.ToString(digest).Replace("-", string.Empty).Substring(0, 8).ToLowerInvariant();
+                }
+
+                string launcherCs = Path.Combine(tempDir, "SingleExeLauncher.cs");
+                string source = File.ReadAllText(LauncherTemplatePath).Replace("{{BUILD_HASH}}", hash);
+                File.WriteAllText(launcherCs, source);
+
+                string fullOut = Path.GetFullPath(singleExeOut);
+                if (File.Exists(fullOut)) File.Delete(fullOut);
+
+                string args =
+                    $"/nologo /target:winexe /platform:x64 /optimize+ \"/out:{fullOut}\" \"/resource:{flatZip},ZindanPayload.zip\" " +
+                    "/r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll " +
+                    $"/r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll \"{launcherCs}\"";
+
+                var psi = new ProcessStartInfo
+                {
+                    FileName = CscExePath,
+                    Arguments = args,
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    CreateNoWindow = true
+                };
+
+                using (Process proc = Process.Start(psi))
+                {
+                    string stdErr = proc.StandardError.ReadToEnd();
+                    proc.WaitForExit();
+                    if (proc.ExitCode == 0 && File.Exists(fullOut))
+                    {
+                        Debug.Log($"[Zindan] Portable single-file EXE built: {fullOut}");
+                    }
+                    else
+                    {
+                        Debug.LogWarning($"[Zindan] Single-file EXE compile failed (exit {proc.ExitCode}): {stdErr}");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[Zindan] Single-file EXE packaging error: {ex.Message}");
+            }
+            finally
+            {
+                try { Directory.Delete(tempDir, true); } catch { /* ignore temp cleanup failure */ }
+            }
         }
 
         private static void CleanupExtraBuildFolders(string outputDir)
