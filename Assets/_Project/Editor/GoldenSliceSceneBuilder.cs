@@ -51,17 +51,23 @@ namespace Zindan.Editor
             EnforceUrpCrispRenderScale();
             CleanupStaleLowResPlaceholders();
 
-            // 0. Generate crisp Tabletop Grimoire UI sprites + resolve Turkish SDF font
+            // 0. Generate crisp Tabletop Grimoire UI sprites + Chapter 2 Forest art (if missing) + Turkish SDF font
+            ForestArtGenerator.EnsureForestArtExists();
             GrimoireUiSprites grimoireSprites = GrimoireUiAssetGenerator.GenerateAll();
             TMP_FontAsset crispFont = ResolveOrCreateCrispTmpFont();
             ObsidianTheme.SetPreferredFont(crispFont);
 
-            // 1. Configure crisp TextureImporter settings & load the 5 real art sprites
+            // 1. Configure crisp TextureImporter settings & load Chapter 1 + Chapter 2 art sprites
             Sprite bgSprite = ConfigureAndLoadRealSprite(TavernBgPath, isTransparent: false);
             Sprite mgSprite = ConfigureAndLoadRealSprite(TavernMidPath, isTransparent: true);
             Sprite fgSprite = ConfigureAndLoadRealSprite(TavernFgPath, isTransparent: true);
             Sprite alaricSprite = ConfigureAndLoadRealSprite(NpcAlaricPath, isTransparent: true);
             Sprite sorenSprite = ConfigureAndLoadRealSprite(NpcSorenPath, isTransparent: true);
+
+            Sprite forestBgSprite = ConfigureAndLoadRealSprite(ForestArtGenerator.ForestBgPath, isTransparent: false);
+            Sprite forestMidSprite = ConfigureAndLoadRealSprite(ForestArtGenerator.ForestMidPath, isTransparent: true);
+            Sprite forestFgSprite = ConfigureAndLoadRealSprite(ForestArtGenerator.ForestFgPath, isTransparent: true);
+            Sprite vaelenSprite = ConfigureAndLoadRealSprite(ForestArtGenerator.NpcVaelenPath, isTransparent: true);
 
             if (bgSprite == null || mgSprite == null || fgSprite == null || alaricSprite == null || sorenSprite == null)
             {
@@ -180,6 +186,7 @@ namespace Zindan.Editor
             Wire(npcPresenter, "portraitRenderer", npcSr);
             Wire(npcPresenter, "sorenSprite", sorenSprite);
             Wire(npcPresenter, "alaricSprite", alaricSprite);
+            Wire(npcPresenter, "vaelenSprite", vaelenSprite);
             Wire(npcPresenter, "npcFocusLight", npcLight);
             WireFloat(npcPresenter, "focusLightActiveIntensity", 0.85f);
             WireVector3(npcPresenter, "restingLocalPosition", npcPos);
@@ -197,7 +204,7 @@ namespace Zindan.Editor
             var dustGo = new GameObject("TavernAshDustPS");
             dustGo.transform.SetParent(stageRoot.transform, false);
             dustGo.transform.localPosition = new Vector3(0f, 0.5f, 0f);
-            ConfigureGlowParticles(
+            var dustPs = ConfigureGlowParticles(
                 dustGo, particleMat, new Color(0.95f, 0.92f, 0.88f, 0.24f),
                 0.04f, 0.11f, 4.5f, 7.5f, 14f,
                 new Vector3(18f, 10f, 1f),
@@ -544,10 +551,42 @@ namespace Zindan.Editor
             Wire(summaryUI, "replayButton", replayBtn);
             sumRoot.SetActive(false);
 
+            // ---- FULL-SCREEN REGION CROSSFADE OVERLAY ----
+            var regionFadeGo = CreateSolidPanel(canvasGo.transform, "RegionFadeOverlay", new Color(0.03f, 0.03f, 0.04f, 0f));
+            var regionFadeImg = regionFadeGo.GetComponent<Image>();
+            regionFadeImg.raycastTarget = false;
+            Stretch(regionFadeGo.GetComponent<RectTransform>());
+
+            // ---- STAGE REGION CROSSFADE CONTROLLER (Tavern <-> Forest) ----
+            var regionCtrl = stageRoot.AddComponent<StageRegionController>();
+            Wire(regionCtrl, "bgRenderer", bgLayer.GetComponent<SpriteRenderer>());
+            Wire(regionCtrl, "midRenderer", mgLayer.GetComponent<SpriteRenderer>());
+            Wire(regionCtrl, "fgRenderer", fgLayer.GetComponent<SpriteRenderer>());
+            Wire(regionCtrl, "tavernBg", bgSprite);
+            Wire(regionCtrl, "tavernMid", mgSprite);
+            Wire(regionCtrl, "tavernFg", fgSprite);
+            Wire(regionCtrl, "forestBg", forestBgSprite);
+            Wire(regionCtrl, "forestMid", forestMidSprite);
+            Wire(regionCtrl, "forestFg", forestFgSprite);
+            Wire(regionCtrl, "globalLight", globalLight);
+            Wire(regionCtrl, "primaryAccentLight", fireplaceLight);
+            Wire(regionCtrl, "primaryAccentFlicker", fpFlicker);
+            Wire(regionCtrl, "secondaryAccentLight", windowLight);
+            Wire(regionCtrl, "secondaryAccentFlicker", winFlicker);
+            Wire(regionCtrl, "npcFocusLight", npcLight);
+            Wire(regionCtrl, "primaryParticles", emberPs);
+            Wire(regionCtrl, "dustParticles", dustPs);
+            Wire(regionCtrl, "regionFadeOverlay", regionFadeImg);
+            Wire(regionCtrl, "audioManager", audioMgr);
+            WireFloat(regionCtrl, "cameraOrthoSize", CameraOrthoSize);
+            WireFloat(regionCtrl, "referenceAspect", ReferenceAspect);
+            WireFloat(regionCtrl, "parallaxBleedFactor", ParallaxBleedFactor);
+
             // ---- SESSION CONTROLLER ----
             var ctrlGo = new GameObject("GoldenSliceController");
             var ctrl = ctrlGo.AddComponent<GoldenSliceController>();
             Wire(ctrl, "npcPresenter", npcPresenter);
+            Wire(ctrl, "regionController", regionCtrl);
             Wire(ctrl, "juiceController", juiceCtrl);
             Wire(ctrl, "audioManager", audioMgr);
             Wire(ctrl, "uiSprites", grimoireSprites);

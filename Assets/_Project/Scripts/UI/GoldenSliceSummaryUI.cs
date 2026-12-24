@@ -54,7 +54,8 @@ namespace Zindan.UI
                 var sb = new StringBuilder();
                 var st = state.Stats;
                 sb.AppendLine($"ZAR DAĞILIMI: Tam Başarı {st.FullSuccesses}  •  Bedelli {st.PartialSuccesses}  •  Başarısız {st.Failures}  (Nat20: {st.Nat20Count}, Nat1: {st.Nat1Count})");
-                sb.AppendLine($"ŞÜPHE VE BASKIN SAATİ: {state.ThreatClock.CurrentSegments}/{state.ThreatClock.TotalSegments}  •  MOD: {state.PlayMode}");
+                string clockLabel = state.ThreatClock != null ? state.ThreatClock.Name.ToUpperInvariant() : "TEHDİT SAATİ";
+                sb.AppendLine($"{clockLabel}: {state.ThreatClock.CurrentSegments}/{state.ThreatClock.TotalSegments}  •  MOD: {state.PlayMode}");
                 sb.AppendLine();
 
                 sb.AppendLine($"ARKADAŞ YARDIMLARI (ASSIST — {st.Assists.Count} kez):");

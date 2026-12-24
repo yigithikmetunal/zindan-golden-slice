@@ -255,6 +255,7 @@ namespace Zindan.Core
                         state.Flags.Add(choice.GrantFlag);
                     if (choice.GrantPartyBonus > 0)
                         state.PartyInfoBonus += choice.GrantPartyBonus;
+                    ApplyChoiceSupportEffects(state, choice, res.Events);
                     res.Message = !string.IsNullOrEmpty(choice.SuccessLog) ? choice.SuccessLog : $"Tam Başarı ({pending.Total})!";
                 }
                 else
@@ -265,10 +266,14 @@ namespace Zindan.Core
             else if (tier == D20OutcomeTier.Partial)
             {
                 res.Events.Add("ROLL_PARTIAL_SUCCESS");
-                if (choice != null && !string.IsNullOrEmpty(choice.GrantFlag) && !state.Flags.Contains(choice.GrantFlag))
-                    state.Flags.Add(choice.GrantFlag);
-                if (choice != null && choice.GrantPartyBonus > 0)
-                    state.PartyInfoBonus += choice.GrantPartyBonus;
+                if (choice != null)
+                {
+                    if (!string.IsNullOrEmpty(choice.GrantFlag) && !state.Flags.Contains(choice.GrantFlag))
+                        state.Flags.Add(choice.GrantFlag);
+                    if (choice.GrantPartyBonus > 0)
+                        state.PartyInfoBonus += choice.GrantPartyBonus;
+                    ApplyChoiceSupportEffects(state, choice, res.Events);
+                }
 
                 if (!stanceRules.PreventsClockOnPartial)
                 {
@@ -327,6 +332,70 @@ namespace Zindan.Core
             return res;
         }
 
+        private static void ApplyChoiceSupportEffects(PartyState state, GoldenSliceChoiceData choice, List<string> events)
+        {
+            if (state == null || choice == null) return;
+
+            if (choice.HealPartyAmount > 0)
+            {
+                foreach (var c in state.Characters)
+                {
+                    if (c.IsPermanentlyOut) continue;
+                    c.Hp = Math.Min(c.MaxHp, c.Hp + choice.HealPartyAmount);
+                    if (c.Hp > 0 && c.IsDowned) c.IsDowned = false;
+                }
+                events?.Add($"PARTY_HEALED:{choice.HealPartyAmount}");
+            }
+
+            if (choice.CleansePartyPoison)
+            {
+                foreach (var c in state.Characters)
+                {
+                    foreach (var d in c.ForesightDice)
+                    {
+                        if (!d.Used && d.Status == ForesightDieStatus.Poisoned)
+                            d.Status = ForesightDieStatus.Normal;
+                    }
+                }
+                events?.Add("PARTY_POISON_CLEANSED");
+            }
+
+            if (choice.GuardMostWounded)
+            {
+                CharacterState kael = null;
+                foreach (var c in state.Characters)
+                {
+                    if (c.Role == HeroRole.Warrior && !c.IsDowned && !c.IsPermanentlyOut)
+                    {
+                        kael = c;
+                        break;
+                    }
+                }
+
+                if (kael != null)
+                {
+                    CharacterState target = null;
+                    double lowestRatio = double.MaxValue;
+                    foreach (var c in state.Characters)
+                    {
+                        if (c.Id == kael.Id || c.IsPermanentlyOut) continue;
+                        double ratio = (double)c.Hp / Math.Max(1, c.MaxHp);
+                        if (target == null || ratio < lowestRatio || (Math.Abs(ratio - lowestRatio) < 0.0001 && c.Hp < target.Hp))
+                        {
+                            target = c;
+                            lowestRatio = ratio;
+                        }
+                    }
+
+                    if (target != null)
+                    {
+                        kael.GuardingAllyId = target.Id;
+                        events?.Add($"KAEL_AUTO_GUARD:{target.Id}");
+                    }
+                }
+            }
+        }
+
         private static void TransitionToScene(
             PartyState state,
             string nextSceneId,
@@ -339,6 +408,20 @@ namespace Zindan.Core
 
             state.CurrentSceneId = next.Id;
             events.Add($"SCENE_CHANGED:{next.Id}");
+
+            if (!string.IsNullOrEmpty(next.RegionId) && state.CurrentRegionId != next.RegionId)
+            {
+                state.CurrentRegionId = next.RegionId;
+                events.Add($"REGION_CHANGED:{next.RegionId}");
+            }
+
+            if (!string.IsNullOrEmpty(next.ResetThreatClockName) && state.ThreatClock != null)
+            {
+                state.ThreatClock.CurrentSegments = 0;
+                state.ThreatClock.TriggeredCount = 0;
+                state.ThreatClock.Name = next.ResetThreatClockName;
+                events.Add($"CLOCK_RESET:{next.ResetThreatClockName}");
+            }
 
             if (next.ThreatClockFloor > 0)
                 ClockManager.EnsureClockFloor(state, next.ThreatClockFloor, events);

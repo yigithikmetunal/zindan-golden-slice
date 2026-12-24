@@ -140,6 +140,7 @@ namespace Zindan.Core
         [JsonProperty("activeCharacterIndex")] public int ActiveCharacterIndex { get; set; }
         [JsonProperty("turnCounter")] public int TurnCounter { get; set; } = 1;
         [JsonProperty("currentSceneId")] public string CurrentSceneId { get; set; } = "act1_spotlight";
+        [JsonProperty("currentRegionId")] public string CurrentRegionId { get; set; } = "tavern";
         [JsonProperty("endingId")] public string EndingId { get; set; } = string.Empty;
         [JsonProperty("partyInfoBonus")] public int PartyInfoBonus { get; set; }
         [JsonProperty("characters")] public List<CharacterState> Characters { get; set; } = new List<CharacterState>();
@@ -241,6 +242,7 @@ namespace Zindan.Core
     {
         [JsonProperty("id")] public string Id { get; set; } = string.Empty;
         [JsonProperty("actNumber")] public int ActNumber { get; set; }
+        [JsonProperty("regionId")] public string RegionId { get; set; } = "tavern";
         [JsonProperty("sceneType")] public string SceneType { get; set; } = "Spotlight";
         [JsonProperty("endingId")] public string EndingId { get; set; } = string.Empty;
         [JsonProperty("speakerId")] public string SpeakerId { get; set; } = string.Empty;
@@ -250,6 +252,7 @@ namespace Zindan.Core
         [JsonProperty("atmosphere")] public string Atmosphere { get; set; } = string.Empty;
         [JsonProperty("dilemma")] public string Dilemma { get; set; } = string.Empty;
         [JsonProperty("threatClockFloor")] public int ThreatClockFloor { get; set; }
+        [JsonProperty("resetThreatClockName")] public string ResetThreatClockName { get; set; } = string.Empty;
         [JsonProperty("enemyCounterTactic")] public string EnemyCounterTactic { get; set; } = "NONE";
         [JsonProperty("choices")] public List<GoldenSliceChoiceData> Choices { get; set; } = new List<GoldenSliceChoiceData>();
 
@@ -270,6 +273,9 @@ namespace Zindan.Core
         [JsonProperty("bonusFlagModifier")] public int BonusFlagModifier { get; set; }
         [JsonProperty("grantFlag")] public string GrantFlag { get; set; } = string.Empty;
         [JsonProperty("grantPartyBonus")] public int GrantPartyBonus { get; set; }
+        [JsonProperty("healPartyAmount")] public int HealPartyAmount { get; set; }
+        [JsonProperty("cleansePartyPoison")] public bool CleansePartyPoison { get; set; }
+        [JsonProperty("guardMostWounded")] public bool GuardMostWounded { get; set; }
         [JsonProperty("nextSceneId")] public string NextSceneId { get; set; } = string.Empty;
         [JsonProperty("failNextSceneId")] public string FailNextSceneId { get; set; } = string.Empty;
         [JsonProperty("successLog")] public string SuccessLog { get; set; } = string.Empty;

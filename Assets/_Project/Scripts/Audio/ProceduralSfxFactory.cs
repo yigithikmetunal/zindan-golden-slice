@@ -34,6 +34,30 @@ namespace Zindan.Audio
             return BuildClip("Proc_TavernStormAmbience", data);
         }
 
+        public static AudioClip CreateForestWindAmbienceClip(float durationSeconds = 4f)
+        {
+            int count = (int)(SampleRate * durationSeconds);
+            float[] data = new float[count];
+            var rng = new System.Random(109);
+            float smooth = 0f;
+            float lp = 0f;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+                // Band-shaped cold pine wind whisper + faint eerie drone
+                smooth = (smooth + 0.045f * white) / 1.045f;
+                lp = (lp + 0.16f * (smooth - lp));
+                float gust = 0.50f + 0.50f * Mathf.Sin(2f * Mathf.PI * 0.22f * t) * Mathf.Sin(2f * Mathf.PI * 0.09f * t + 0.8f);
+                float eerie = Mathf.Sin(2f * Mathf.PI * 110f * t) * 0.03f * (0.4f + 0.6f * gust);
+                float env = LoopEnvelope(i, count, 1800);
+                data[i] = Mathf.Clamp((lp * 3.8f * gust + eerie) * 0.34f * env, -0.9f, 0.9f);
+            }
+
+            return BuildClip("Proc_ForestWindAmbience", data);
+        }
+
         public static AudioClip CreateHeartbeatClip(float durationSeconds = 1.1f)
         {
             int count = (int)(SampleRate * durationSeconds);

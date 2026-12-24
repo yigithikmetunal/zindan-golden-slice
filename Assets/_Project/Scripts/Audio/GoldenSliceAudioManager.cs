@@ -19,6 +19,7 @@ namespace Zindan.Audio
 
         [Header("Optional Real AudioClips (Procedural Fallback if Empty)")]
         [SerializeField] private AudioClip tavernAmbienceClip;
+        [SerializeField] private AudioClip forestAmbienceClip;
         [SerializeField] private AudioClip heartbeatClip;
         [SerializeField] private AudioClip diceRollClip;
         [SerializeField] private AudioClip assistChimeClip;
@@ -31,10 +32,13 @@ namespace Zindan.Audio
 
         private float _targetAmbienceVol = 0.55f;
         private float _targetHeartbeatVol;
+        private string _activeRegionId = "tavern";
+        private Coroutine _ambienceCrossfadeRoutine;
 
         private void Awake()
         {
             if (tavernAmbienceClip == null) tavernAmbienceClip = ProceduralSfxFactory.CreateTavernStormAmbienceClip();
+            if (forestAmbienceClip == null) forestAmbienceClip = ProceduralSfxFactory.CreateForestWindAmbienceClip();
             if (heartbeatClip == null) heartbeatClip = ProceduralSfxFactory.CreateHeartbeatClip();
             if (diceRollClip == null) diceRollClip = ProceduralSfxFactory.CreateDiceRollClip();
             if (assistChimeClip == null) assistChimeClip = ProceduralSfxFactory.CreateAssistChimeClip();
@@ -61,6 +65,46 @@ namespace Zindan.Audio
                 _ambienceSource.volume = Mathf.Lerp(_ambienceSource.volume, _targetAmbienceVol, k);
             if (_heartbeatSource != null)
                 _heartbeatSource.volume = Mathf.Lerp(_heartbeatSource.volume, _targetHeartbeatVol, k);
+        }
+
+        public void SetRegionAmbience(string regionId)
+        {
+            string normalized = string.IsNullOrEmpty(regionId) ? "tavern" : regionId.ToLowerInvariant();
+            if (_ambienceSource == null || _activeRegionId == normalized) return;
+            _activeRegionId = normalized;
+
+            AudioClip nextClip = normalized == "forest" ? forestAmbienceClip : tavernAmbienceClip;
+            if (nextClip == null || _ambienceSource.clip == nextClip) return;
+
+            if (_ambienceCrossfadeRoutine != null) StopCoroutine(_ambienceCrossfadeRoutine);
+            _ambienceCrossfadeRoutine = StartCoroutine(CrossfadeAmbienceRoutine(nextClip));
+        }
+
+        private System.Collections.IEnumerator CrossfadeAmbienceRoutine(AudioClip nextClip)
+        {
+            float half = 0.45f;
+            float t = 0f;
+            float startVol = _ambienceSource.volume;
+            while (t < half)
+            {
+                t += Time.unscaledDeltaTime;
+                _ambienceSource.volume = Mathf.Lerp(startVol, 0f, Mathf.Clamp01(t / half));
+                yield return null;
+            }
+
+            _ambienceSource.clip = nextClip;
+            _ambienceSource.Play();
+
+            t = 0f;
+            while (t < half)
+            {
+                t += Time.unscaledDeltaTime;
+                _ambienceSource.volume = Mathf.Lerp(0f, _targetAmbienceVol, Mathf.Clamp01(t / half));
+                yield return null;
+            }
+
+            _ambienceSource.volume = _targetAmbienceVol;
+            _ambienceCrossfadeRoutine = null;
         }
 
         public void SetClutchDucking(bool active)

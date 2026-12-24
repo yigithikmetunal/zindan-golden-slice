@@ -19,6 +19,7 @@ namespace Zindan.UI
     {
         [Header("Stage, Audio & UI Sprites")]
         [SerializeField] private NpcStagePresenter npcPresenter;
+        [SerializeField] private StageRegionController regionController;
         [SerializeField] private GameJuiceController juiceController;
         [SerializeField] private GoldenSliceAudioManager audioManager;
         [SerializeField] private GrimoireUiSprites uiSprites;
@@ -55,6 +56,7 @@ namespace Zindan.UI
         private string _selectedActorId = "kael";
         private string _selectedSelfDieId = string.Empty;
         private int _hotseatVoterIndex;
+        private string _lastAppliedRegion = "tavern";
 
         private void Awake()
         {
@@ -108,7 +110,9 @@ namespace Zindan.UI
             _selectedActorId = _state.Characters[0].Id;
             _selectedSelfDieId = string.Empty;
             _hotseatVoterIndex = 0;
+            _lastAppliedRegion = "tavern";
 
+            regionController?.SetRegionImmediate("tavern");
             summaryUI?.Hide();
             assistWindowUI?.Hide();
             juiceController?.SetClutchFocus(false);
@@ -237,6 +241,20 @@ namespace Zindan.UI
                 {
                     npcPresenter?.PlayTensionShakeAndFlash();
                 }
+                else if (ev.StartsWith("REGION_CHANGED:"))
+                {
+                    string nextRegion = ev.Substring("REGION_CHANGED:".Length);
+                    _lastAppliedRegion = nextRegion;
+                    regionController?.TransitionToRegion(nextRegion);
+                }
+                else if (ev.StartsWith("CLOCK_RESET:"))
+                {
+                    audioManager?.PlayClockBell();
+                }
+                else if (ev.StartsWith("PARTY_HEALED:") || ev == "PARTY_POISON_CLEANSED" || ev.StartsWith("KAEL_AUTO_GUARD:"))
+                {
+                    audioManager?.PlayAssistChime();
+                }
             }
         }
 
@@ -298,6 +316,12 @@ namespace Zindan.UI
         {
             if (_state == null || _scenario == null) return;
             var scene = _scenario.GetScene(_state.CurrentSceneId);
+
+            if (scene != null && !string.IsNullOrEmpty(scene.RegionId) && scene.RegionId != _lastAppliedRegion)
+            {
+                _lastAppliedRegion = scene.RegionId;
+                regionController?.TransitionToRegion(scene.RegionId);
+            }
 
             npcPresenter?.ShowNpc(scene != null ? scene.SpeakerId : "npc_soren");
             RefreshTopHud();
@@ -392,7 +416,7 @@ namespace Zindan.UI
 
         private void CreateChoiceButton(GoldenSliceSceneData scene, GoldenSliceChoiceData choice)
         {
-            bool isImportant = choice.IsClutchCheck || scene.SceneType == "GroupVote";
+            bool isImportant = choice.IsClutchCheck || scene.SceneType == "GroupVote" || scene.SceneType == "Transition";
 
             var go = new GameObject("Choice_" + choice.Id);
             go.transform.SetParent(choicesContainer, false);

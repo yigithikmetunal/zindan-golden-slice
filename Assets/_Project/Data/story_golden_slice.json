@@ -1,7 +1,7 @@
 {
-  "schemaVersion": "1.0.0",
+  "schemaVersion": "2.0.0",
   "scenarioId": "kul_gecesi_altin_kadeh",
-  "title": "Kül Gecesi — Altın Kadeh Hanı",
+  "title": "Kül Gecesi — Altın Kadeh'ten Fısıldayan Orman'a",
   "startSceneId": "act1_spotlight",
   "threatClock": {
     "id": "clock_suspicion_raid",
@@ -14,6 +14,7 @@
     {
       "id": "act1_spotlight",
       "actNumber": 1,
+      "regionId": "tavern",
       "sceneType": "Spotlight",
       "speakerId": "npc_soren",
       "speakerName": "Soren",
@@ -69,6 +70,7 @@
     {
       "id": "act2_alaric_vote",
       "actNumber": 2,
+      "regionId": "tavern",
       "sceneType": "GroupVote",
       "speakerId": "npc_alaric",
       "speakerName": "Yüzbaşı Alaric",
@@ -123,6 +125,7 @@
     {
       "id": "act3_clutch_bluff",
       "actNumber": 3,
+      "regionId": "tavern",
       "sceneType": "Clutch",
       "speakerId": "npc_alaric",
       "speakerName": "Yüzbaşı Alaric & Büyü-Avcısı",
@@ -141,7 +144,7 @@
           "dc": 15,
           "isScoutOrLieCheck": true,
           "isClutchCheck": true,
-          "nextSceneId": "ending_ash_escape",
+          "nextSceneId": "ch1_outro_ash_escape",
           "failNextSceneId": "act3_final_escape",
           "successLog": "Kusursuz bir zamanlamayla şömine külleri havalandı; ekip Soren'i kaptığı gibi arka avludan ormana sızdı!",
           "failLog": "Büyü-Avcısının oku omzu sıyırdı ve ağır darbe indi! Kılıçlar çekildi, son kaçış turu başlıyor!"
@@ -151,6 +154,7 @@
     {
       "id": "act3_clutch_confront",
       "actNumber": 3,
+      "regionId": "tavern",
       "sceneType": "Clutch",
       "speakerId": "npc_alaric",
       "speakerName": "Yüzbaşı Alaric & Büyü-Avcısı",
@@ -170,7 +174,7 @@
           "bonusFlag": "clue_council_kingdom_pact",
           "bonusFlagModifier": 2,
           "isClutchCheck": true,
-          "nextSceneId": "ending_ash_escape",
+          "nextSceneId": "ch1_outro_ash_escape",
           "failNextSceneId": "act3_final_escape",
           "successLog": "Parşömenin mührünü gören muhafızlar duraksadı; Alaric dişlerini sıkarak yol verdi ve ekip Soren'le fırtınaya çıktı!",
           "failLog": "Alaric 'Yakın o parşömeni!' diye kükredi; alevli bir darbe safları yardı! Son kaçış turu!"
@@ -180,6 +184,7 @@
     {
       "id": "act3_clutch_bargain",
       "actNumber": 3,
+      "regionId": "tavern",
       "sceneType": "Clutch",
       "speakerId": "npc_alaric",
       "speakerName": "Yüzbaşı Alaric & Büyü-Avcısı",
@@ -197,9 +202,9 @@
           "recommendedCharacterId": "kael",
           "dc": 14,
           "isClutchCheck": true,
-          "nextSceneId": "ending_blood_pact",
+          "nextSceneId": "ch1_outro_blood_pact",
           "failNextSceneId": "act3_final_escape",
-          "successLog": "Alaric ağır altın kesesini masaya attı; muhafızlar Soren'i zincirlerken size krallık mühürlü yol belgesi verildi.",
+          "successLog": "Alaric ağır altın kesesini masaya attı; muhafızlar Soren'i zincirlerken size orman sınırına dek mühürlü yol belgesi verildi.",
           "failLog": "Büyü-Avcısı 'Tanık bırakmayın!' diye atıldı; han birden bire alev ve çelik fırtınasına döndü!"
         }
       ]
@@ -207,6 +212,7 @@
     {
       "id": "act3_final_escape",
       "actNumber": 3,
+      "regionId": "tavern",
       "sceneType": "FinalEscape",
       "speakerId": "npc_alaric",
       "speakerName": "Altın Kadeh Hanı — Alevler İçinde",
@@ -223,50 +229,375 @@
           "description": "Alınan kalıcı yaranın bedeliyle kılıçları savuşturup kül yağmuruna çık.",
           "recommendedCharacterId": "kael",
           "dc": 0,
-          "nextSceneId": "ending_scarred_escape",
-          "failNextSceneId": "ending_scarred_escape",
+          "nextSceneId": "ch1_outro_scarred_escape",
+          "failNextSceneId": "ch1_outro_scarred_escape",
           "successLog": "Kırık camlar ve yükselen korlar arasından geceye fırladınız — sağ çıktınız ama bu gecenin izi sonsuza dek kaldı.",
           "failLog": "Alevler arasından sürünerek çıktınız."
         }
       ]
     },
     {
-      "id": "ending_ash_escape",
-      "actNumber": 4,
-      "sceneType": "Ending",
-      "endingId": "ash_escape",
+      "id": "ch1_outro_ash_escape",
+      "actNumber": 3,
+      "regionId": "tavern",
+      "sceneType": "Transition",
       "speakerId": "npc_soren",
       "speakerName": "Soren",
-      "speakerRole": "Son 1 / 3",
-      "title": "Küllerin İçinden Kaçış",
-      "atmosphere": "Altın Kadeh Hanı'nın sıcak ışığı ardınızda kül fırtınasında kaybolurken Soren nefes nefese parşömeni göğsüne bastırır. Fısıldayan Orman'ın kara ağaçları sizi yuttuğunda hem kaçak çırak hem de Konsey'in en tehlikeli sırrı elinizdedir.",
-      "dilemma": "Kül Gecesi zaferle kapandı — gerçek savaş şimdi başlıyor.",
-      "choices": []
+      "speakerRole": "Bölüm 1 Tamamlandı",
+      "title": "Küllerin İçinden Çıkış",
+      "atmosphere": "Altın Kadeh Hanı'nın sıcak ışığı ardınızda kül fırtınasında kaybolurken Soren nefes nefese parşömeni göğsüne bastırır. Ancak ağaç sınırından yankılanan bakır boru sesi, Konsey Büyü-Avcısı Vaelen'in izi bulduğunu haber verir.",
+      "dilemma": "Takip çemberi daralıyor — kadim obeliske ulaşmak için Fısıldayan Orman'a girin.",
+      "choices": [
+        {
+          "id": "transition_to_forest_ash",
+          "label": "Fısıldayan Orman’a İlerle (Bölüm 2)",
+          "description": "Tehdit saati sıfırlanır; yeni takip Fısıldayan Orman'da başlar.",
+          "recommendedCharacterId": "doran",
+          "dc": 0,
+          "nextSceneId": "act4_forest_entry",
+          "failNextSceneId": "act4_forest_entry",
+          "successLog": "Dört yoldaş Soren'le birlikte kül yağmurunun altındaki kara çamlara daldı.",
+          "failLog": "Ormana giriş yapıldı."
+        }
+      ]
     },
     {
-      "id": "ending_blood_pact",
-      "actNumber": 4,
-      "sceneType": "Ending",
-      "endingId": "blood_pact",
+      "id": "ch1_outro_blood_pact",
+      "actNumber": 3,
+      "regionId": "tavern",
+      "sceneType": "Transition",
       "speakerId": "npc_alaric",
       "speakerName": "Yüzbaşı Alaric",
-      "speakerRole": "Son 2 / 3",
-      "title": "Kanlı Antlaşma",
-      "atmosphere": "Soren zincirlenip kül yağmuruna çıkarılırken yüzünüzü şömineye çevirirsiniz. Masada ağır bir altın kesesi ve Yüzbaşı Alaric'in size borçlu olduğu kanlı bir kraliyet mührü durmaktadır.",
-      "dilemma": "Hayatta kaldınız ve güç kazandınız — fakat vicdanınızın gölgesi uzun sürecek.",
+      "speakerRole": "Bölüm 1 Tamamlandı",
+      "title": "Kanlı Yol Belgesi",
+      "atmosphere": "Alaric mühürlü belgeyi avucunuza bastırır, fakat gözlerinde huzur yoktur: 'Vaelen anlaşmamı bozdu; mühür taşını susturmak için sizin de ormandaki obeliske gitmeniz şart.' Soren'i taşıyan araba sisli yola çıkarken soğuk rüzgâr av borularını taşır.",
+      "dilemma": "Mühürlü belge sizi kapılardan geçirdi — şimdi Vaelen'in peşinden ormana girme vakti.",
+      "choices": [
+        {
+          "id": "transition_to_forest_pact",
+          "label": "Fısıldayan Orman’a İlerle (Bölüm 2)",
+          "description": "Tehdit saati sıfırlanır; yeni takip Fısıldayan Orman'da başlar.",
+          "recommendedCharacterId": "kael",
+          "dc": 0,
+          "nextSceneId": "act4_forest_entry",
+          "failNextSceneId": "act4_forest_entry",
+          "successLog": "Ekip soğuk ay ışığındaki Fısıldayan Orman patikasına adım attı.",
+          "failLog": "Ormana giriş yapıldı."
+        }
+      ]
+    },
+    {
+      "id": "ch1_outro_scarred_escape",
+      "actNumber": 3,
+      "regionId": "tavern",
+      "sceneType": "Transition",
+      "speakerId": "npc_soren",
+      "speakerName": "Kül Gecesi Kroniği",
+      "speakerRole": "Bölüm 1 Tamamlandı",
+      "title": "İzli Kaçışın Ardından",
+      "atmosphere": "Alev alan Altın Kadeh Hanı ardınızda duman kusarken dört yoldaş yaralı ama ayakta geceye karışır. İlk Kalıcı İz teninize kazındı; önünüzdeki kara çamlar fısıltılarla sizi çağırıyor.",
+      "dilemma": "Nefes alacak vakit yok — kadim obeliske varmadan önce yaralarınızı sarıp ormana ilerleyin.",
+      "choices": [
+        {
+          "id": "transition_to_forest_scarred",
+          "label": "Fısıldayan Orman’a İlerle (Bölüm 2)",
+          "description": "Tehdit saati sıfırlanır; yeni takip Fısıldayan Orman'da başlar.",
+          "recommendedCharacterId": "vex",
+          "dc": 0,
+          "nextSceneId": "act4_forest_entry",
+          "failNextSceneId": "act4_forest_entry",
+          "successLog": "Kan ve kül izi bırakan ekip Fısıldayan Orman'ın sisli gölgelerine sığındı.",
+          "failLog": "Ormana giriş yapıldı."
+        }
+      ]
+    },
+    {
+      "id": "act4_forest_entry",
+      "actNumber": 4,
+      "regionId": "forest",
+      "sceneType": "Spotlight",
+      "speakerId": "npc_soren",
+      "speakerName": "Soren",
+      "speakerRole": "Fısıldayan Orman — Takip Başlıyor",
+      "title": "Perde 4 — Kül Yağmurunda Takip",
+      "atmosphere": "Ay ışığı ulu çamların arasından soğuk gümüş çizgiler halinde süzülürken ilerideki çatlak obelisk mavi-kızıl rünlerle nabız gibi atar. Soren'in nefesi buharlaşıyor; arkada Vaelen'in tazı boruları sisin içinde yankılanıyor.",
+      "dilemma": "Avcılar obelisk açıklığına inmeden önce ekibe hangi hazırlık avantajını kazandıracaksınız?",
+      "threatClockFloor": 0,
+      "resetThreatClockName": "Orman Takibi",
+      "enemyCounterTactic": "NONE",
+      "choices": [
+        {
+          "id": "act4_doran_path",
+          "label": "Doran gizli av patikasını açar (Gözcü Keşfi)",
+          "description": "Çam köklerinin arasından kestirme yol bularak ekibe +2 bilgi/iz bonusu kazandır (Doran +1 doğal avantaj).",
+          "recommendedCharacterId": "doran",
+          "dc": 15,
+          "isScoutOrLieCheck": true,
+          "grantFlag": "forest_shortcut",
+          "grantPartyBonus": 2,
+          "nextSceneId": "act5_obelisk_vote",
+          "failNextSceneId": "act5_obelisk_vote",
+          "successLog": "Doran yosunlu taşların arasında Vaelen'in tuzaklarından kaçan bir patika buldu! Ekip +2 avantaj kazandı.",
+          "failLog": "Kuru dallar çatladı; sisin içinden bir ıslık yükseldi ve takip iyice yaklaştı."
+        },
+        {
+          "id": "act4_vex_smoke",
+          "label": "Vex şifalı kül sisi patlatır (Simya Tedavisi)",
+          "description": "Tüm ekibi +5 HP iyileştirir ve Öngörü Havuzundaki zehirli zarları tamamen temizler.",
+          "recommendedCharacterId": "vex",
+          "dc": 15,
+          "grantFlag": "vex_smoke_bomb",
+          "healPartyAmount": 5,
+          "cleansePartyPoison": true,
+          "nextSceneId": "act5_obelisk_vote",
+          "failNextSceneId": "act5_obelisk_vote",
+          "successLog": "Vex'in yeşil-gümüş simya sisi ekibi sardı: herkes +5 HP toparlandı ve tüm zehirli zarlar temizlendi!",
+          "failLog": "Karışım aceleye geldi ve hafif alev aldı; duman avcılara yerinizi belli etti."
+        },
+        {
+          "id": "act4_kael_ambush",
+          "label": "Kael pusu hattı kurar (Siper & Kalkan)",
+          "description": "En yaralı yoldaşı otomatik korumaya alır ve ekibe +1 taktik bonusu kazandırır.",
+          "recommendedCharacterId": "kael",
+          "dc": 15,
+          "grantFlag": "kael_ambush_line",
+          "grantPartyBonus": 1,
+          "guardMostWounded": true,
+          "nextSceneId": "act5_obelisk_vote",
+          "failNextSceneId": "act5_obelisk_vote",
+          "successLog": "Kael ağır kalkanını devrik kütüğe yaslayıp en yaralı yoldaşın önüne geçti! Savunma hattı kuruldu.",
+          "failLog": "Taş kayması gürültü kopardı; Kael yine de kalkanını hazır tutsa da baskı arttı."
+        }
+      ]
+    },
+    {
+      "id": "act5_obelisk_vote",
+      "actNumber": 5,
+      "regionId": "forest",
+      "sceneType": "GroupVote",
+      "speakerId": "npc_vaelen",
+      "speakerName": "Büyü-Avcısı Vaelen",
+      "speakerRole": "Konsey Büyü-Avcısı",
+      "title": "Perde 5 — Obeliskte Vaelen ile Yüzleşme",
+      "atmosphere": "Çatlak obeliskin gölgesinden bronz-obsidyen yarım maskeli Vaelen çıkar; kavisli yayındaki kızıl rünler sisin içinde uğuldar. 'Mühür taşı çatlarsa Külkanat Vaelgor uyanacak — o çırağı bana verin!' diye haykırır.",
+      "dilemma": "Kaderin kırılma noktasında 4 kişilik ekip hangi plan üzerinde oylamaya gidecek?",
+      "threatClockFloor": 1,
+      "enemyCounterTactic": "NONE",
+      "choices": [
+        {
+          "id": "vote_fire_obelisk",
+          "label": "Obeliski Ateşle — Mühür Ritüeli (Zorluk 16)",
+          "description": "Soren ve Mira'yı koruyarak kadim rünleri uyandır; ormandaki tüm takipçileri şok dalgasıyla durdur.",
+          "recommendedCharacterId": "mira",
+          "dc": 16,
+          "grantFlag": "plan_obelisk_ritual",
+          "nextSceneId": "act6_clutch_obelisk",
+          "failNextSceneId": "act6_clutch_obelisk",
+          "successLog": "Ekip obeliskin kırık rünlerini ateşleme kararı aldı; taş derinden titremeye başladı.",
+          "failLog": "Oylama gerilimli bitti; Vaelen yay kirişini sonuna kadar gerdi."
+        },
+        {
+          "id": "vote_charge_vaelen",
+          "label": "Vaelen'e Çarp — Pusu Taarruzu (Zorluk 15)",
+          "description": "Kael ve Doran öncülüğünde sisin içinden atılıp Büyü-Avcısının yayını kır.",
+          "recommendedCharacterId": "kael",
+          "dc": 15,
+          "bonusFlag": "kael_ambush_line",
+          "bonusFlagModifier": 2,
+          "grantFlag": "plan_charge_vaelen",
+          "nextSceneId": "act6_clutch_combat",
+          "failNextSceneId": "act6_clutch_combat",
+          "successLog": "Ekip cepheden taarruza karar verdi; çelikler karanlıkta çekildi.",
+          "failLog": "Taarruz kararı gergin yankılandı; Vaelen geri sıçrayarak yüksek kayaya çıktı."
+        },
+        {
+          "id": "vote_expose_vaelen",
+          "label": "İhaneti İfşa Et — Soğuk Ateşkes (Zorluk 16)",
+          "description": "Konsey–Krallık antlaşmasını Vaelen'in yüzüne vurarak kendi efendilerine karşı ateşkes kopar.",
+          "recommendedCharacterId": "doran",
+          "dc": 16,
+          "bonusFlag": "clue_council_kingdom_pact",
+          "bonusFlagModifier": 3,
+          "grantFlag": "plan_expose_vaelen",
+          "nextSceneId": "act6_clutch_parley",
+          "failNextSceneId": "act6_clutch_parley",
+          "successLog": "Ekip kan dökmeden hakikati Vaelen'in önüne koyma kararı aldı; maskenin ardındaki gözler kısıldı.",
+          "failLog": "Vaelen alayla güldü ama bir anlığına oku indirmeyi düşündü."
+        }
+      ]
+    },
+    {
+      "id": "act6_clutch_obelisk",
+      "actNumber": 6,
+      "regionId": "forest",
+      "sceneType": "Clutch",
+      "speakerId": "npc_vaelen",
+      "speakerName": "Büyü-Avcısı Vaelen",
+      "speakerRole": "Orman Finali — Kritik An",
+      "title": "Perde 6 — Kırılma: Çatlak Mühür Uyanıyor",
+      "atmosphere": "Vaelen'in kızıl oku taş obeliske çarparken mavi şimşekler ağaç tepelerini aydınlatır. Orman Takibi 3/4'e dayanmışken avcı en yüksek Öngörü Zarınızı kilitler ve bir zarı zehirler!",
+      "dilemma": "Duruşunu seç, mührü tamamlamak için kritik 1d20 at — yetmezse arkadaşların 4 saniye içinde Öngörü Zarlarıyla yetişebilir!",
+      "threatClockFloor": 3,
+      "enemyCounterTactic": "LOCK_AND_POISON",
+      "choices": [
+        {
+          "id": "clutch_obelisk_roll",
+          "label": "Kadim Mührü Ateşle (Kritik 1d20)",
+          "description": "Mira ve Soren'in enerjisini çatlak taşa akıtarak Fısıldayan Orman'ın antik koruyucu kubbesini uyandır.",
+          "recommendedCharacterId": "mira",
+          "dc": 16,
+          "bonusFlag": "forest_shortcut",
+          "bonusFlagModifier": 1,
+          "isClutchCheck": true,
+          "nextSceneId": "ending_obelisk_awakened",
+          "failNextSceneId": "act6_final_stand",
+          "successLog": "Mavi-kızıl rünler gökyüzüne fırladı! Vaelen geri savrulurken obelisk dördünüzü mühürlerin efendisi olarak tanıdı!",
+          "failLog": "Rün enerjisi kontrolden çıktı ve şok dalgası ekibi devirdi! Son direniş başlıyor!"
+        }
+      ]
+    },
+    {
+      "id": "act6_clutch_combat",
+      "actNumber": 6,
+      "regionId": "forest",
+      "sceneType": "Clutch",
+      "speakerId": "npc_vaelen",
+      "speakerName": "Büyü-Avcısı Vaelen",
+      "speakerRole": "Orman Finali — Kritik An",
+      "title": "Perde 6 — Kırılma: Kül ve Çelik Düellosu",
+      "atmosphere": "Vaelen yüksek kayadan ok yağdırırken Orman Takibi 3/4'e dayanır. Kızıl rünlü oku havayı yarar, kader zarlarınıza buz ve zehir laneti iner!",
+      "dilemma": "Duruşunu seç, Vaelen'i düşürmek için kritik 1d20 at — arkadaşların 4 saniyelik Assist penceresiyle darbeyi kurtarabilir!",
+      "threatClockFloor": 3,
+      "enemyCounterTactic": "LOCK_AND_POISON",
+      "choices": [
+        {
+          "id": "clutch_combat_roll",
+          "label": "Yayını Kır & Avcıyı Devir (Kritik 1d20)",
+          "description": "Sis perdesinden yıldırım gibi atılarak Vaelen'in kızıl yayını parçala ve ormanı özgür bırak.",
+          "recommendedCharacterId": "kael",
+          "dc": 15,
+          "bonusFlag": "kael_ambush_line",
+          "bonusFlagModifier": 2,
+          "isClutchCheck": true,
+          "nextSceneId": "ending_forest_sanctuary",
+          "failNextSceneId": "act6_final_stand",
+          "successLog": "Kael'in kılıcı Vaelen'in yayını ikiye böldü! Avcı sislerin ardına çekilirken şafak kül bulutlarını yarmaya başladı!",
+          "failLog": "Zehirli ok siperi delip geçti! Ağır darbe indi — ayakta kalmak için son hamle!"
+        }
+      ]
+    },
+    {
+      "id": "act6_clutch_parley",
+      "actNumber": 6,
+      "regionId": "forest",
+      "sceneType": "Clutch",
+      "speakerId": "npc_vaelen",
+      "speakerName": "Büyü-Avcısı Vaelen",
+      "speakerRole": "Orman Finali — Kritik An",
+      "title": "Perde 6 — Kırılma: Maskenin Ardındaki Gerçek",
+      "atmosphere": "Konsey mührünün gölgesinde Vaelen'in eli titrer; ancak avcının refleks laneti zarlarınıza buz ve zehir olarak çöker. Orman Takibi 3/4'e tırmanmıştır.",
+      "dilemma": "Duruşunu seç, Vaelen'i Konsey'in yalanına ikna etmek için kritik 1d20 at — yetmezse arkadaşların Öngörü Zarlarıyla yetişebilir!",
+      "threatClockFloor": 3,
+      "enemyCounterTactic": "LOCK_AND_POISON",
+      "choices": [
+        {
+          "id": "clutch_parley_roll",
+          "label": "Gölgelerin Antlaşmasını İmzala (Kritik 1d20)",
+          "description": "Yanmış parşömen ve ihanet kanıtıyla Vaelen'i gizli bir ateşkesle saflarına çek.",
+          "recommendedCharacterId": "doran",
+          "dc": 16,
+          "bonusFlag": "clue_council_kingdom_pact",
+          "bonusFlagModifier": 3,
+          "isScoutOrLieCheck": true,
+          "isClutchCheck": true,
+          "nextSceneId": "ending_hunter_truce",
+          "failNextSceneId": "act6_final_stand",
+          "successLog": "Vaelen bronz maskesini indirdi ve okunu toprağa sapladı: 'Konsey ikimizi de kurban seçti. Artık aynı saftayız.'",
+          "failLog": "Vaelen 'Yalanlarınızdan bıktım!' diye kükredi; kızıl ok patladı — son direniş!"
+        }
+      ]
+    },
+    {
+      "id": "act6_final_stand",
+      "actNumber": 6,
+      "regionId": "forest",
+      "sceneType": "FinalEscape",
+      "speakerId": "npc_vaelen",
+      "speakerName": "Fısıldayan Orman — Şafak Öncesi",
+      "speakerRole": "Son Direniş",
+      "title": "Son Direniş — Kül ve Kanın İçinde",
+      "atmosphere": "Obelisk çatlayıp korlar savururken Orman Takibi 4/4'e ulaşır. Ağır yaralanan kahramanlar sırt sırta verip karanlık çamların ötesine doğru son bir yarılma hamlesi yapar.",
+      "dilemma": "Bütün gücünüzle sis perdesini yarıp hayatta kalın!",
+      "threatClockFloor": 4,
+      "enemyCounterTactic": "NONE",
+      "choices": [
+        {
+          "id": "final_stand_push",
+          "label": "Karanlığı Yarıp Şafağa Ulaş",
+          "description": "Ağır yaraların bedeliyle Fısıldayan Orman'ın çıkışına sürünerek de olsa ulaş.",
+          "recommendedCharacterId": "kael",
+          "dc": 0,
+          "nextSceneId": "ending_scarred_survivors",
+          "failNextSceneId": "ending_scarred_survivors",
+          "successLog": "Ağaçlar ardınızda yanarken dördünüz de nefes alarak tepeye ulaştınız — yaralı ama yenilmez.",
+          "failLog": "Şafağın ilk ışığında ormandan çıkmayı başardınız."
+        }
+      ]
+    },
+    {
+      "id": "ending_obelisk_awakened",
+      "actNumber": 6,
+      "regionId": "forest",
+      "sceneType": "Ending",
+      "endingId": "obelisk_awakened",
+      "speakerId": "npc_soren",
+      "speakerName": "Mühürlerin Efendisi",
+      "speakerRole": "Büyük Son 1 / 4",
+      "title": "Mühürlerin Efendisi",
+      "atmosphere": "Çatlak obeliskin mavi-kızıl ışığı bütün Fısıldayan Orman'ı sarar; Konsey avcıları gökyüzüne yükselen rün dalgasının önünde geri çekilir. Soren parşömeni taş kaideye bıraktığında eski çağların koruyucu bağı yeniden canlanır.",
+      "dilemma": "Külkanat Vaelgor'un uyanışı şimdilik durduruldu — ama bu gücü taşıyanlar artık sizsiniz.",
       "choices": []
     },
     {
-      "id": "ending_scarred_escape",
-      "actNumber": 4,
+      "id": "ending_forest_sanctuary",
+      "actNumber": 6,
+      "regionId": "forest",
       "sceneType": "Ending",
-      "endingId": "scarred_escape",
+      "endingId": "forest_sanctuary",
       "speakerId": "npc_soren",
-      "speakerName": "Kül Gecesi Kroniği",
-      "speakerRole": "Son 3 / 3",
-      "title": "İzli Kurtuluş",
-      "atmosphere": "Alev alan Altın Kadeh Hanı'nın ardında dumanlar yükselirken dört yoldaş geceye karışır. İlk Kalıcı İz teninize ve hikâyenize kazındı; artık Külkanat Vaelgor'un gölgesinden kaçış yok.",
-      "dilemma": "Yaralı ama ayaktasınız — bu iz sizi güçlendirecek de, sınayacak da.",
+      "speakerName": "Küllerin Şafağı",
+      "speakerRole": "Büyük Son 2 / 4",
+      "title": "Küllerin Şafağı",
+      "atmosphere": "Vaelen'in parçalanan yayı obeliskin önüne düşerken kül yağmuru yavaşlar ve soğuk gökyüzünde solgun bir şafak çizgisi belirir. Dört kahraman ile kaçak çırak, özgürleşen ormanın derinliklerinde ilk gerçek sığınağı kurar.",
+      "dilemma": "Baskın kırıldı, umut uyandı — Kızıl Zindan'ın kapıları açıldığında dünya hazır olacak.",
+      "choices": []
+    },
+    {
+      "id": "ending_hunter_truce",
+      "actNumber": 6,
+      "regionId": "forest",
+      "sceneType": "Ending",
+      "endingId": "hunter_truce",
+      "speakerId": "npc_vaelen",
+      "speakerName": "Gölgelerin Antlaşması",
+      "speakerRole": "Büyük Son 3 / 4",
+      "title": "Gölgelerin Antlaşması",
+      "atmosphere": "Maskesini indiren Büyü-Avcısı Vaelen, yanmış kırmızı mühürlü parşömeni sessizce katlayıp kuşağına yerleştirir. 'Konsey de Krallık da külün üzerine taht kuruyor,' der. 'Kızıl Zindan'a giden gizli geçidi açacağım.'",
+      "dilemma": "Eski düşmanınız artık en tehlikeli müttefikiniz — gerçek hesaplaşma başlıyor.",
+      "choices": []
+    },
+    {
+      "id": "ending_scarred_survivors",
+      "actNumber": 6,
+      "regionId": "forest",
+      "sceneType": "Ending",
+      "endingId": "scarred_survivors",
+      "speakerId": "npc_soren",
+      "speakerName": "Kül ve Yara İzleri",
+      "speakerRole": "Büyük Son 4 / 4",
+      "title": "Kül ve Yara İzleri",
+      "atmosphere": "Şafak sisin üzerinden sökerken dört yoldaş yaralı omuzlarını birbirine yaslar; ardınızda dumanı tüten han ve yaralı orman kalır. Teninize kazınan Kalıcı İzler bu gecenin ödenmiş kan bedelidir.",
+      "dilemma": "Düştünüz ama yıkılmadınız — Külkanat Vaelgor'un gölgesinde yürümeye devam edeceksiniz.",
       "choices": []
     }
   ]
