@@ -34,6 +34,11 @@ namespace Zindan.Stage
         [SerializeField] private Sprite minesMid;
         [SerializeField] private Sprite minesFg;
 
+        [Header("Undercity Sprites (Chapter 4)")]
+        [SerializeField] private Sprite undercityBg;
+        [SerializeField] private Sprite undercityMid;
+        [SerializeField] private Sprite undercityFg;
+
         [Header("2D URP Lights & Flickers")]
         [SerializeField] private Light2D globalLight;
         [SerializeField] private Light2D primaryAccentLight;
@@ -121,16 +126,45 @@ namespace Zindan.Stage
 
         private void ApplyRegionVisuals(string regionId)
         {
+            bool isUndercity = regionId == "undercity";
             bool isMines = regionId == "mines";
             bool isForest = regionId == "forest";
             float targetH = cameraOrthoSize * 2f * parallaxBleedFactor;
             float targetW = targetH * referenceAspect;
 
-            SwapLayer(bgRenderer, isMines ? minesBg : isForest ? forestBg : tavernBg, targetW, targetH);
-            SwapLayer(midRenderer, isMines ? minesMid : isForest ? forestMid : tavernMid, targetW, targetH);
-            SwapLayer(fgRenderer, isMines ? minesFg : isForest ? forestFg : tavernFg, targetW, targetH);
+            SwapLayer(bgRenderer, isUndercity ? undercityBg : isMines ? minesBg : isForest ? forestBg : tavernBg, targetW, targetH);
+            SwapLayer(midRenderer, isUndercity ? undercityMid : isMines ? minesMid : isForest ? forestMid : tavernMid, targetW, targetH);
+            SwapLayer(fgRenderer, isUndercity ? undercityFg : isMines ? minesFg : isForest ? forestFg : tavernFg, targetW, targetH);
 
-            if (isMines)
+            if (isUndercity)
+            {
+                if (globalLight != null)
+                {
+                    globalLight.color = Hex("#0B2226");
+                    globalLight.intensity = 0.44f;
+                }
+                if (primaryAccentLight != null)
+                {
+                    primaryAccentLight.transform.localPosition = new Vector3(-2.8f, 1.8f, 0f);
+                    primaryAccentLight.pointLightOuterRadius = 15.0f;
+                    primaryAccentLight.pointLightInnerRadius = 2.4f;
+                }
+                primaryAccentFlicker?.Configure(Hex("#20E3C2"), Hex("#0D9488"), 1.25f, 0.14f, 1.3f);
+
+                if (secondaryAccentLight != null)
+                {
+                    secondaryAccentLight.transform.localPosition = new Vector3(5.6f, -1.6f, 0f);
+                    secondaryAccentLight.pointLightOuterRadius = 12.0f;
+                }
+                secondaryAccentFlicker?.Configure(Hex("#F5B84C"), Hex("#C83E3B"), 0.85f, 0.12f, 1.8f);
+
+                if (npcFocusLight != null)
+                    npcFocusLight.color = Hex("#CCFBF1");
+
+                RetintParticles(primaryParticles, Hex("#34F5D5"), 18f);
+                RetintParticles(dustParticles, new Color(0.68f, 0.96f, 0.92f, 0.28f), 16f);
+            }
+            else if (isMines)
             {
                 if (globalLight != null)
                 {

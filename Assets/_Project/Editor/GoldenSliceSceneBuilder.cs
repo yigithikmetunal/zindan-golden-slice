@@ -53,9 +53,10 @@ namespace Zindan.Editor
             EnforceUrpCrispRenderScale();
             CleanupStaleLowResPlaceholders();
 
-            // 0. Generate crisp Tabletop Grimoire UI sprites + Chapter 2 Forest + Chapter 3 Mines art (if missing) + Turkish SDF font
+            // 0. Generate crisp Tabletop Grimoire UI sprites + Chapters 2-4 art (if missing) + Turkish SDF font
             ForestArtGenerator.EnsureForestArtExists();
             MinesArtGenerator.EnsureMinesArtExists();
+            UndercityArtGenerator.EnsureUndercityArtExists();
             GrimoireUiSprites grimoireSprites = GrimoireUiAssetGenerator.GenerateAll();
             TMP_FontAsset crispFont = ResolveOrCreateCrispTmpFont();
             ObsidianTheme.SetPreferredFont(crispFont);
@@ -76,6 +77,11 @@ namespace Zindan.Editor
             Sprite minesMidSprite = ConfigureAndLoadRealSprite(MinesArtGenerator.MinesMidPath, isTransparent: true);
             Sprite minesFgSprite = ConfigureAndLoadRealSprite(MinesArtGenerator.MinesFgPath, isTransparent: true);
             Sprite brokkSprite = ConfigureAndLoadRealSprite(MinesArtGenerator.NpcBrokkPath, isTransparent: true);
+
+            Sprite undercityBgSprite = ConfigureAndLoadRealSprite(UndercityArtGenerator.UndercityBgPath, isTransparent: false);
+            Sprite undercityMidSprite = ConfigureAndLoadRealSprite(UndercityArtGenerator.UndercityMidPath, isTransparent: true);
+            Sprite undercityFgSprite = ConfigureAndLoadRealSprite(UndercityArtGenerator.UndercityFgPath, isTransparent: true);
+            Sprite cassianSprite = ConfigureAndLoadRealSprite(UndercityArtGenerator.NpcCassianPath, isTransparent: true);
 
             if (bgSprite == null || mgSprite == null || fgSprite == null || alaricSprite == null || sorenSprite == null)
             {
@@ -197,6 +203,7 @@ namespace Zindan.Editor
             Wire(npcPresenter, "alaricSprite", alaricSprite);
             Wire(npcPresenter, "vaelenSprite", vaelenSprite);
             Wire(npcPresenter, "brokkSprite", brokkSprite);
+            Wire(npcPresenter, "cassianSprite", cassianSprite);
             Wire(npcPresenter, "npcFocusLight", npcLight);
             Wire(npcPresenter, "unlitFlashTemplateMaterial", unlitMat);
             WireFloat(npcPresenter, "focusLightActiveIntensity", 0.85f);
@@ -594,6 +601,9 @@ namespace Zindan.Editor
             Wire(regionCtrl, "minesBg", minesBgSprite);
             Wire(regionCtrl, "minesMid", minesMidSprite);
             Wire(regionCtrl, "minesFg", minesFgSprite);
+            Wire(regionCtrl, "undercityBg", undercityBgSprite);
+            Wire(regionCtrl, "undercityMid", undercityMidSprite);
+            Wire(regionCtrl, "undercityFg", undercityFgSprite);
             Wire(regionCtrl, "globalLight", globalLight);
             Wire(regionCtrl, "primaryAccentLight", fireplaceLight);
             Wire(regionCtrl, "primaryAccentFlicker", fpFlicker);

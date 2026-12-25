@@ -100,6 +100,43 @@ namespace Zindan.Audio
             return BuildClip("Proc_MinesForgeAmbience", data);
         }
 
+        public static AudioClip CreateUndercityAmbienceClip(float durationSeconds = 4.5f)
+        {
+            int count = (int)(SampleRate * durationSeconds);
+            float[] data = new float[count];
+            var rng = new System.Random(139);
+            float smooth = 0f;
+            float[] dripTimes = { 0.72f, 2.38f, 3.65f };
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+                smooth = (smooth + 0.03f * white) / 1.03f;
+
+                // Cathedral cavern air + ethereal emerald chord shimmer
+                float shimmer = Mathf.Sin(2f * Mathf.PI * 196f * t) * 0.045f
+                    + Mathf.Sin(2f * Mathf.PI * 293.66f * t) * 0.032f
+                    + Mathf.Sin(2f * Mathf.PI * 440f * t) * 0.018f * (0.5f + 0.5f * Mathf.Sin(2f * Mathf.PI * 0.35f * t));
+
+                float drip = 0f;
+                for (int k = 0; k < dripTimes.Length; k++)
+                {
+                    float dt = t - dripTimes[k];
+                    if (dt >= 0f && dt < 0.28f)
+                    {
+                        float f = 920f + dt * 620f;
+                        drip += Mathf.Sin(2f * Mathf.PI * f * dt) * Mathf.Exp(-dt * 18f) * 0.14f;
+                    }
+                }
+
+                float env = LoopEnvelope(i, count, 1800);
+                data[i] = Mathf.Clamp((smooth * 1.4f + shimmer + drip) * 0.55f * env, -0.9f, 0.9f);
+            }
+
+            return BuildClip("Proc_UndercityAmbience", data);
+        }
+
         public static AudioClip CreateHeartbeatClip(float durationSeconds = 1.1f)
         {
             int count = (int)(SampleRate * durationSeconds);

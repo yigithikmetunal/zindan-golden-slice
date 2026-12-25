@@ -424,9 +424,9 @@ namespace Zindan.Tests
         {
             var scenario = ScenarioLoader.LoadFromFile(ResolveScenarioJsonPath());
             Assert.That(scenario.GetScene(scenario.StartSceneId), Is.Not.Null);
-            Assert.That(scenario.Scenes.Select(s => s.ActNumber).Distinct().Count(), Is.GreaterThanOrEqualTo(9));
-            Assert.That(scenario.Scenes.Select(s => s.RegionId).Distinct(), Is.EquivalentTo(new[] { "tavern", "forest", "mines" }));
-            Assert.That(scenario.Scenes.Count(s => s.SceneType == "Transition"), Is.EqualTo(7));
+            Assert.That(scenario.Scenes.Select(s => s.ActNumber).Distinct().Count(), Is.GreaterThanOrEqualTo(12));
+            Assert.That(scenario.Scenes.Select(s => s.RegionId).Distinct(), Is.EquivalentTo(new[] { "tavern", "forest", "mines", "undercity" }));
+            Assert.That(scenario.Scenes.Count(s => s.SceneType == "Transition"), Is.EqualTo(11));
             Assert.That(scenario.Scenes.Count(s => s.SceneType == "Ending"), Is.EqualTo(4));
 
             foreach (var scene in scenario.Scenes)
@@ -477,12 +477,14 @@ namespace Zindan.Tests
         public void FullFourActGoldenSlice_ReachesAshEscapeEndingCleanlyViaCommands()
         {
             var scenario = ScenarioLoader.LoadFromFile(ResolveScenarioJsonPath());
-            // 8 initial dice + Act1(16) + Act3 counter(0) + Act3(16) + Act4(14) + Turn4 refresh(8x3) + Act6 counter(0) + Act6(12) + Act7(14) + Act9 counter(0) + Act9(15)
+            // 8 init dice + Act1(16) + Act3 counter(0) + Act3(16) + Act4(14) + Turn4 refresh(8x3) + Act6 counter(0) + Act6(12) + Act7(14) + Act9 counter(0) + Act9(15) + Turn7 refresh(8x3) + Act10(14) + Act12 counter(0) + Act12(12)
             var rng = new FixedRandomProvider(
                 4, 3, 5, 4, 3, 2, 5, 4,
                 16, 0, 16, 14,
                 3, 3, 3, 3, 3, 3, 3, 3,
-                0, 12, 14, 0, 15);
+                0, 12, 14, 0, 15,
+                3, 3, 3, 3, 3, 3, 3, 3,
+                14, 0, 12);
             var state = PartyState.CreateDefault(rng, GamePlayMode.Solo);
 
             // Act 1: Mira deciphers parchment
@@ -551,10 +553,36 @@ namespace Zindan.Tests
             CommandProcessor.Execute(state, new ResolveVoteCommand(), rng, scenario);
             Assert.That(state.CurrentSceneId, Is.EqualTo("act9_clutch_tunnel"));
 
-            // Act 9: Clutch Tunnel succeeds -> Grand Ending 3 (Kızıl Zindan'ın Eşiğinde)
+            // Act 9: Clutch Tunnel succeeds -> Chapter 3 Transition Bridge (ch3_outro_descent)
             CommandProcessor.Execute(state, new ExecuteD20CheckCommand { ActorId = "doran", ChoiceId = "clutch_tunnel_roll", AllowAssistWindow = false }, rng, scenario);
-            Assert.That(state.CurrentSceneId, Is.EqualTo("ending_crimson_descent"));
-            Assert.That(state.EndingId, Is.EqualTo("crimson_descent"));
+            Assert.That(state.CurrentSceneId, Is.EqualTo("ch3_outro_descent"));
+
+            // Advance into Chapter 4: Zümrüt Yeraltı Şehri
+            var underTrans = CommandProcessor.Execute(state, new ExecuteD20CheckCommand { ActorId = "doran", ChoiceId = "transition_to_undercity_descent", AllowAssistWindow = false }, rng, scenario);
+            Assert.That(underTrans.Events, Contains.Item("REGION_CHANGED:undercity"));
+            Assert.That(state.Flags, Contains.Item("ch3_secret_passage"));
+            Assert.That(state.CurrentSceneId, Is.EqualTo("act10_undercity_ally"));
+            Assert.That(state.CurrentRegionId, Is.EqualTo("undercity"));
+            Assert.That(state.ThreatClock.CurrentSegments, Is.EqualTo(0));
+            Assert.That(state.ThreatClock.Name, Is.EqualTo("İhanet Çemberi"));
+
+            // Act 10: Doran spots Cassian's hidden betrayal clue
+            CommandProcessor.Execute(state, new ExecuteD20CheckCommand { ActorId = "doran", ChoiceId = "act10_doran_watch_cassian", AllowAssistWindow = false }, rng, scenario);
+            Assert.That(state.Flags, Contains.Item("clue_cassian_betrayal"));
+            Assert.That(state.CurrentSceneId, Is.EqualTo("act11_cassian_betrayal_vote"));
+
+            // Act 11: Betrayal Vote -> Countertrap
+            CommandProcessor.Execute(state, new CastVoteCommand { ActorId = "kael", OptionId = "vote_cassian_countertrap" }, rng, scenario);
+            CommandProcessor.Execute(state, new CastVoteCommand { ActorId = "mira", OptionId = "vote_cassian_countertrap" }, rng, scenario);
+            CommandProcessor.Execute(state, new CastVoteCommand { ActorId = "doran", OptionId = "vote_cassian_countertrap" }, rng, scenario);
+            CommandProcessor.Execute(state, new CastVoteCommand { ActorId = "vex", OptionId = "vote_cassian_duel" }, rng, scenario);
+            CommandProcessor.Execute(state, new ResolveVoteCommand(), rng, scenario);
+            Assert.That(state.CurrentSceneId, Is.EqualTo("act12_clutch_countertrap"));
+
+            // Act 12: Clutch Countertrap succeeds -> Grand Ending 2 (Zümrüt Pusudan Kurtuluş)
+            CommandProcessor.Execute(state, new ExecuteD20CheckCommand { ActorId = "doran", ChoiceId = "clutch_countertrap_roll", AllowAssistWindow = false }, rng, scenario);
+            Assert.That(state.CurrentSceneId, Is.EqualTo("ending_emerald_escape"));
+            Assert.That(state.EndingId, Is.EqualTo("emerald_escape"));
         }
 
         [Test]
@@ -899,9 +927,190 @@ namespace Zindan.Tests
                 AllowAssistWindow = false
             }, rng, scenario);
 
-            Assert.That(esc.Events, Contains.Item("ENDING_REACHED:ember_scarred"));
-            Assert.That(state.CurrentSceneId, Is.EqualTo("ending_ember_scarred"));
-            Assert.That(state.EndingId, Is.EqualTo("ember_scarred"));
+            Assert.That(esc.Events, Contains.Item("SCENE_CHANGED:ch3_outro_scarred"));
+            Assert.That(state.CurrentSceneId, Is.EqualTo("ch3_outro_scarred"));
+        }
+
+        [Test]
+        public void UndercityEntry_ResetsThreatClockToIhanetCemberiAndEmitsRegionChangedUndercity()
+        {
+            var scenario = ScenarioLoader.LoadFromFile(ResolveScenarioJsonPath());
+            var rng = new FixedRandomProvider(3);
+            var state = PartyState.CreateDefault(rng, GamePlayMode.Solo);
+            state.CurrentSceneId = "ch3_outro_dragonsteel";
+            state.CurrentRegionId = "mines";
+            state.ThreatClock.CurrentSegments = 4;
+            state.ThreatClock.TriggeredCount = 1;
+
+            var res = CommandProcessor.Execute(state, new ExecuteD20CheckCommand
+            {
+                ActorId = "kael",
+                ChoiceId = "transition_to_undercity_dragonsteel",
+                AllowAssistWindow = false
+            }, rng, scenario);
+
+            Assert.That(res.Success, Is.True);
+            Assert.That(res.Events, Contains.Item("REGION_CHANGED:undercity"));
+            Assert.That(res.Events, Contains.Item("CLOCK_RESET:İhanet Çemberi"));
+            Assert.That(state.Flags, Contains.Item("ch3_dragonsteel_blade"));
+            Assert.That(state.CurrentRegionId, Is.EqualTo("undercity"));
+            Assert.That(state.ThreatClock.CurrentSegments, Is.EqualTo(0));
+            Assert.That(state.ThreatClock.TriggeredCount, Is.EqualTo(0));
+            Assert.That(state.ThreatClock.Name, Is.EqualTo("İhanet Çemberi"));
+        }
+
+        [Test]
+        public void Act10DoranWatchCassian_ParanoiaScarGrantsSynergyAndBetrayalClue()
+        {
+            var scenario = ScenarioLoader.LoadFromFile(ResolveScenarioJsonPath());
+            // Roll d20 = 9 + baseMod(2) + scout(+1) + scar_paranoia synergy(3) = 15 (Full Success!)
+            var rng = new FixedRandomProvider(3, 3, 3, 3, 3, 3, 3, 3, 9);
+            var state = PartyState.CreateDefault(rng, GamePlayMode.Solo);
+            state.CurrentSceneId = "act10_undercity_ally";
+            state.CurrentRegionId = "undercity";
+            state.GetCharacter("doran").Scars.Add("scar_paranoia");
+
+            var res = CommandProcessor.Execute(state, new ExecuteD20CheckCommand
+            {
+                ActorId = "doran",
+                ChoiceId = "act10_doran_watch_cassian",
+                AllowAssistWindow = false
+            }, rng, scenario);
+
+            Assert.That(res.Events, Contains.Item("SCAR_SYNERGY_BONUS:scar_paranoia:3"));
+            Assert.That(res.Events, Contains.Item("ROLL_FULL_SUCCESS"));
+            Assert.That(state.Flags, Contains.Item("clue_cassian_betrayal"));
+            Assert.That(state.CurrentSceneId, Is.EqualTo("act11_cassian_betrayal_vote"));
+        }
+
+        [Test]
+        public void Act10VexFeast_HealsParty6HpAndCleansesPoison()
+        {
+            var scenario = ScenarioLoader.LoadFromFile(ResolveScenarioJsonPath());
+            var rng = new FixedRandomProvider(3, 3, 3, 3, 3, 3, 3, 3, 15);
+            var state = PartyState.CreateDefault(rng, GamePlayMode.Solo);
+            state.CurrentSceneId = "act10_undercity_ally";
+            state.CurrentRegionId = "undercity";
+
+            var mira = state.GetCharacter("mira");
+            var vex = state.GetCharacter("vex");
+            mira.Hp = 10;
+            vex.Hp = 11;
+            mira.IsDowned = true;
+            mira.ForesightDice[0].Status = ForesightDieStatus.Poisoned;
+            vex.ForesightDice[0].Status = ForesightDieStatus.Poisoned;
+
+            var res = CommandProcessor.Execute(state, new ExecuteD20CheckCommand
+            {
+                ActorId = "vex",
+                ChoiceId = "act10_vex_accept_feast",
+                AllowAssistWindow = false
+            }, rng, scenario);
+
+            Assert.That(res.Events, Contains.Item("PARTY_HEALED:6"));
+            Assert.That(res.Events, Contains.Item("PARTY_POISON_CLEANSED"));
+            Assert.That(mira.Hp, Is.EqualTo(16));
+            Assert.That(vex.Hp, Is.EqualTo(17));
+            Assert.That(mira.IsDowned, Is.False);
+            Assert.That(state.Characters.SelectMany(c => c.ForesightDice).Any(d => d.Status == ForesightDieStatus.Poisoned), Is.False);
+        }
+
+        [Test]
+        public void Act11CassianBetrayalVote_TwoToTwoTie_ResolvesRollOffAndTransitionsToAct12()
+        {
+            var scenario = ScenarioLoader.LoadFromFile(ResolveScenarioJsonPath());
+            // Ordinal order: "vote_cassian_countertrap" < "vote_cassian_duel" -> give duel higher roll (19 vs 6)
+            var rng = new FixedRandomProvider(3, 3, 3, 3, 3, 3, 3, 3, 6, 19, 0);
+            var state = PartyState.CreateDefault(rng, GamePlayMode.Hotseat);
+            state.CurrentSceneId = "act11_cassian_betrayal_vote";
+            state.CurrentRegionId = "undercity";
+
+            CommandProcessor.Execute(state, new CastVoteCommand { ActorId = "kael", OptionId = "vote_cassian_duel" }, rng, scenario);
+            CommandProcessor.Execute(state, new CastVoteCommand { ActorId = "mira", OptionId = "vote_cassian_duel" }, rng, scenario);
+            CommandProcessor.Execute(state, new CastVoteCommand { ActorId = "doran", OptionId = "vote_cassian_countertrap" }, rng, scenario);
+            CommandProcessor.Execute(state, new CastVoteCommand { ActorId = "vex", OptionId = "vote_cassian_countertrap" }, rng, scenario);
+
+            var res = CommandProcessor.Execute(state, new ResolveVoteCommand(), rng, scenario);
+
+            Assert.That(res.Success, Is.True);
+            Assert.That(res.VoteResult.WasTieRollOff, Is.True);
+            Assert.That(res.VoteResult.WinningOptionId, Is.EqualTo("vote_cassian_duel"));
+            Assert.That(state.CurrentSceneId, Is.EqualTo("act12_clutch_duel"));
+            Assert.That(state.GetCharacter("doran").FocusBonus, Is.EqualTo(1));
+            Assert.That(state.GetCharacter("vex").FocusBonus, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Act12CassianDuel_ClutchAssistRescue_ReachesFallenPaladinEnding()
+        {
+            var scenario = ScenarioLoader.LoadFromFile(ResolveScenarioJsonPath());
+            // Init dice: Kael(2,2), Mira(5,2), Doran(2,2), Vex(2,2); Roll d20 = 6 (+2 base +3 dragonsteel = 11 -> Partial!)
+            var rng = new FixedRandomProvider(2, 2, 5, 2, 2, 2, 2, 2, 6);
+            var state = PartyState.CreateDefault(rng, GamePlayMode.Hotseat);
+            state.CurrentSceneId = "act12_clutch_duel";
+            state.CurrentRegionId = "undercity";
+            state.Flags.Add("ch3_dragonsteel_blade");
+            state.ThreatClock.CurrentSegments = 3;
+
+            var roll = CommandProcessor.Execute(state, new ExecuteD20CheckCommand
+            {
+                ActorId = "kael",
+                ChoiceId = "clutch_duel_roll",
+                AllowAssistWindow = true
+            }, rng, scenario);
+
+            Assert.That(roll.Events, Contains.Item("ASSIST_WINDOW_OPENED"));
+            Assert.That(state.PendingRoll.Total, Is.EqualTo(11));
+            Assert.That(state.PendingRoll.CurrentTier, Is.EqualTo(D20OutcomeTier.Partial));
+
+            // Mira assists Kael with her 5 die -> 11 + 5 = 16 (Full Success against DC 16!)
+            var assist = CommandProcessor.Execute(state, new AssistRollCommand
+            {
+                ActorId = "mira",
+                DieId = state.GetCharacter("mira").ForesightDice[0].Id
+            }, rng, scenario);
+
+            Assert.That(assist.Success, Is.True);
+            Assert.That(assist.Events, Contains.Item("ASSIST_UPGRADED_TO_FULL"));
+
+            var fin = CommandProcessor.Execute(state, new FinalizePendingRollCommand(), rng, scenario);
+            Assert.That(fin.Events, Contains.Item("ROLL_FULL_SUCCESS"));
+            Assert.That(state.CurrentSceneId, Is.EqualTo("ending_fallen_paladin"));
+            Assert.That(state.EndingId, Is.EqualTo("fallen_paladin"));
+        }
+
+        [Test]
+        public void Act12CassianFailure_TransitionsToBridgeFallAndBetrayedSurvivorsEnding()
+        {
+            var scenario = ScenarioLoader.LoadFromFile(ResolveScenarioJsonPath());
+            var rng = new FixedRandomProvider(2, 2, 2, 2, 2, 2, 2, 2, 3);
+            var state = PartyState.CreateDefault(rng, GamePlayMode.Solo);
+            state.CurrentSceneId = "act12_clutch_duel";
+            state.CurrentRegionId = "undercity";
+            state.ThreatClock.CurrentSegments = 3;
+
+            var fail = CommandProcessor.Execute(state, new ExecuteD20CheckCommand
+            {
+                ActorId = "kael",
+                ChoiceId = "clutch_duel_roll",
+                AllowAssistWindow = false
+            }, rng, scenario);
+
+            Assert.That(fail.Events, Contains.Item("ROLL_FAILURE"));
+            Assert.That(state.CurrentSceneId, Is.EqualTo("act12_bridge_fall"));
+            Assert.That(state.ThreatClock.CurrentSegments, Is.EqualTo(4));
+            Assert.That(state.GetCharacter("kael").Scars.Count, Is.EqualTo(1));
+
+            var esc = CommandProcessor.Execute(state, new ExecuteD20CheckCommand
+            {
+                ActorId = "kael",
+                ChoiceId = "bridge_fall_push",
+                AllowAssistWindow = false
+            }, rng, scenario);
+
+            Assert.That(esc.Events, Contains.Item("ENDING_REACHED:betrayed_survivors"));
+            Assert.That(state.CurrentSceneId, Is.EqualTo("ending_betrayed_survivors"));
+            Assert.That(state.EndingId, Is.EqualTo("betrayed_survivors"));
         }
     }
 }

@@ -22,6 +22,7 @@ namespace Zindan.Audio
         [SerializeField] private AudioClip tavernAmbienceClip;
         [SerializeField] private AudioClip forestAmbienceClip;
         [SerializeField] private AudioClip minesAmbienceClip;
+        [SerializeField] private AudioClip undercityAmbienceClip;
         [SerializeField] private AudioClip heartbeatClip;
         [SerializeField] private AudioClip diceRollClip;
         [SerializeField] private AudioClip assistChimeClip;
@@ -50,6 +51,7 @@ namespace Zindan.Audio
             if (tavernAmbienceClip == null) tavernAmbienceClip = RegisterProcedural(ProceduralSfxFactory.CreateTavernStormAmbienceClip());
             if (forestAmbienceClip == null) forestAmbienceClip = RegisterProcedural(ProceduralSfxFactory.CreateForestWindAmbienceClip());
             if (minesAmbienceClip == null) minesAmbienceClip = RegisterProcedural(ProceduralSfxFactory.CreateMinesForgeAmbienceClip());
+            if (undercityAmbienceClip == null) undercityAmbienceClip = RegisterProcedural(ProceduralSfxFactory.CreateUndercityAmbienceClip());
             if (heartbeatClip == null) heartbeatClip = RegisterProcedural(ProceduralSfxFactory.CreateHeartbeatClip());
             if (diceRollClip == null) diceRollClip = RegisterProcedural(ProceduralSfxFactory.CreateDiceRollClip());
             if (assistChimeClip == null) assistChimeClip = RegisterProcedural(ProceduralSfxFactory.CreateAssistChimeClip());
@@ -114,11 +116,13 @@ namespace Zindan.Audio
             if (_ambienceSource == null || _activeRegionId == normalized) return;
             _activeRegionId = normalized;
 
-            AudioClip nextClip = normalized == "mines"
-                ? minesAmbienceClip
-                : normalized == "forest"
-                    ? forestAmbienceClip
-                    : tavernAmbienceClip;
+            AudioClip nextClip = normalized == "undercity"
+                ? undercityAmbienceClip
+                : normalized == "mines"
+                    ? minesAmbienceClip
+                    : normalized == "forest"
+                        ? forestAmbienceClip
+                        : tavernAmbienceClip;
             if (nextClip == null || _ambienceSource.clip == nextClip) return;
 
             if (_ambienceCrossfadeRoutine != null) StopCoroutine(_ambienceCrossfadeRoutine);
