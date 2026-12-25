@@ -271,6 +271,8 @@ namespace Zindan.Core
         [JsonProperty("isClutchCheck")] public bool IsClutchCheck { get; set; }
         [JsonProperty("bonusFlag")] public string BonusFlag { get; set; } = string.Empty;
         [JsonProperty("bonusFlagModifier")] public int BonusFlagModifier { get; set; }
+        [JsonProperty("bonusScarId")] public string BonusScarId { get; set; } = string.Empty;
+        [JsonProperty("bonusScarModifier")] public int BonusScarModifier { get; set; }
         [JsonProperty("grantFlag")] public string GrantFlag { get; set; } = string.Empty;
         [JsonProperty("grantPartyBonus")] public int GrantPartyBonus { get; set; }
         [JsonProperty("healPartyAmount")] public int HealPartyAmount { get; set; }

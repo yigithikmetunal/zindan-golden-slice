@@ -153,9 +153,11 @@ namespace Zindan.Core
             var scene = scenario?.GetScene(state.CurrentSceneId);
             var choice = scene?.GetChoice(cmd.ChoiceId);
 
-            // Narrative auto-advance (DC 0, e.g., final escape)
+            // Narrative auto-advance (DC 0, e.g., transition bridge or final escape)
             if (choice != null && choice.Dc <= 0)
             {
+                if (!string.IsNullOrEmpty(choice.GrantFlag) && !state.Flags.Contains(choice.GrantFlag))
+                    state.Flags.Add(choice.GrantFlag);
                 res.Success = true;
                 res.Message = choice.SuccessLog;
                 AppendLog(state, choice.SuccessLog);
@@ -173,11 +175,29 @@ namespace Zindan.Core
             int flagBonus = (choice != null && !string.IsNullOrEmpty(choice.BonusFlag) && state.Flags.Contains(choice.BonusFlag))
                 ? choice.BonusFlagModifier
                 : 0;
+            int scarBonus = 0;
+            if (choice != null && !string.IsNullOrEmpty(choice.BonusScarId) && choice.BonusScarModifier != 0)
+            {
+                bool partyHasScar = false;
+                foreach (var ch in state.Characters)
+                {
+                    if (ch.Scars != null && ch.Scars.Contains(choice.BonusScarId))
+                    {
+                        partyHasScar = true;
+                        break;
+                    }
+                }
+                if (partyHasScar)
+                {
+                    scarBonus = choice.BonusScarModifier;
+                    res.Events.Add($"SCAR_SYNERGY_BONUS:{choice.BonusScarId}:{scarBonus}");
+                }
+            }
             int modifier = D20Engine.GetCharacterCheckModifier(
                 actor,
                 choice != null && choice.IsScoutOrLieCheck,
                 state.PartyInfoBonus,
-                flagBonus);
+                flagBonus + scarBonus);
 
             int baseDc = choice != null ? choice.Dc : D20Engine.StandardFullThreshold;
             int fullThreshold = D20Engine.ComputeEffectiveFullThreshold(baseDc, actor.Stance);

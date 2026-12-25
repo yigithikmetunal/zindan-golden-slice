@@ -424,9 +424,9 @@ namespace Zindan.Tests
         {
             var scenario = ScenarioLoader.LoadFromFile(ResolveScenarioJsonPath());
             Assert.That(scenario.GetScene(scenario.StartSceneId), Is.Not.Null);
-            Assert.That(scenario.Scenes.Select(s => s.ActNumber).Distinct().Count(), Is.GreaterThanOrEqualTo(6));
-            Assert.That(scenario.Scenes.Select(s => s.RegionId).Distinct(), Is.EquivalentTo(new[] { "tavern", "forest" }));
-            Assert.That(scenario.Scenes.Count(s => s.SceneType == "Transition"), Is.EqualTo(3));
+            Assert.That(scenario.Scenes.Select(s => s.ActNumber).Distinct().Count(), Is.GreaterThanOrEqualTo(9));
+            Assert.That(scenario.Scenes.Select(s => s.RegionId).Distinct(), Is.EquivalentTo(new[] { "tavern", "forest", "mines" }));
+            Assert.That(scenario.Scenes.Count(s => s.SceneType == "Transition"), Is.EqualTo(7));
             Assert.That(scenario.Scenes.Count(s => s.SceneType == "Ending"), Is.EqualTo(4));
 
             foreach (var scene in scenario.Scenes)
@@ -477,12 +477,12 @@ namespace Zindan.Tests
         public void FullFourActGoldenSlice_ReachesAshEscapeEndingCleanlyViaCommands()
         {
             var scenario = ScenarioLoader.LoadFromFile(ResolveScenarioJsonPath());
-            // 8 initial dice + Act1(16) + Act3 counter(0) + Act3(16) + Act4(14) + Turn4 refresh(8x3) + Act6 counter(0) + Act6(12)
+            // 8 initial dice + Act1(16) + Act3 counter(0) + Act3(16) + Act4(14) + Turn4 refresh(8x3) + Act6 counter(0) + Act6(12) + Act7(14) + Act9 counter(0) + Act9(15)
             var rng = new FixedRandomProvider(
                 4, 3, 5, 4, 3, 2, 5, 4,
                 16, 0, 16, 14,
                 3, 3, 3, 3, 3, 3, 3, 3,
-                0, 12);
+                0, 12, 14, 0, 15);
             var state = PartyState.CreateDefault(rng, GamePlayMode.Solo);
 
             // Act 1: Mira deciphers parchment
@@ -525,10 +525,36 @@ namespace Zindan.Tests
             CommandProcessor.Execute(state, new ResolveVoteCommand(), rng, scenario);
             Assert.That(state.CurrentSceneId, Is.EqualTo("act6_clutch_parley"));
 
-            // Act 6: Clutch Parley succeeds -> Grand Ending 3 (Gölgelerin Antlaşması)
+            // Act 6: Clutch Parley succeeds -> Chapter 2 Transition Bridge (ch2_outro_truce)
             CommandProcessor.Execute(state, new ExecuteD20CheckCommand { ActorId = "doran", ChoiceId = "clutch_parley_roll", AllowAssistWindow = false }, rng, scenario);
-            Assert.That(state.CurrentSceneId, Is.EqualTo("ending_hunter_truce"));
-            Assert.That(state.EndingId, Is.EqualTo("hunter_truce"));
+            Assert.That(state.CurrentSceneId, Is.EqualTo("ch2_outro_truce"));
+
+            // Advance into Chapter 3: Demirçekiç Madenleri
+            var minesTrans = CommandProcessor.Execute(state, new ExecuteD20CheckCommand { ActorId = "doran", ChoiceId = "transition_to_mines_truce", AllowAssistWindow = false }, rng, scenario);
+            Assert.That(minesTrans.Events, Contains.Item("REGION_CHANGED:mines"));
+            Assert.That(state.Flags, Contains.Item("ch2_vaelen_truce"));
+            Assert.That(state.CurrentSceneId, Is.EqualTo("act7_mines_entry"));
+            Assert.That(state.CurrentRegionId, Is.EqualTo("mines"));
+            Assert.That(state.ThreatClock.CurrentSegments, Is.EqualTo(0));
+            Assert.That(state.ThreatClock.Name, Is.EqualTo("Maden Çöküşü"));
+
+            // Act 7: Mira inspects broken seal
+            CommandProcessor.Execute(state, new ExecuteD20CheckCommand { ActorId = "mira", ChoiceId = "act7_mira_seal", AllowAssistWindow = false }, rng, scenario);
+            Assert.That(state.Flags, Contains.Item("clue_broken_seal"));
+            Assert.That(state.CurrentSceneId, Is.EqualTo("act8_brokk_vote"));
+
+            // Act 8: Group Vote -> Deep Tunnel toward Kızıl Zindan
+            CommandProcessor.Execute(state, new CastVoteCommand { ActorId = "kael", OptionId = "vote_mines_tunnel" }, rng, scenario);
+            CommandProcessor.Execute(state, new CastVoteCommand { ActorId = "mira", OptionId = "vote_mines_tunnel" }, rng, scenario);
+            CommandProcessor.Execute(state, new CastVoteCommand { ActorId = "doran", OptionId = "vote_mines_tunnel" }, rng, scenario);
+            CommandProcessor.Execute(state, new CastVoteCommand { ActorId = "vex", OptionId = "vote_brokk_expose" }, rng, scenario);
+            CommandProcessor.Execute(state, new ResolveVoteCommand(), rng, scenario);
+            Assert.That(state.CurrentSceneId, Is.EqualTo("act9_clutch_tunnel"));
+
+            // Act 9: Clutch Tunnel succeeds -> Grand Ending 3 (Kızıl Zindan'ın Eşiğinde)
+            CommandProcessor.Execute(state, new ExecuteD20CheckCommand { ActorId = "doran", ChoiceId = "clutch_tunnel_roll", AllowAssistWindow = false }, rng, scenario);
+            Assert.That(state.CurrentSceneId, Is.EqualTo("ending_crimson_descent"));
+            Assert.That(state.EndingId, Is.EqualTo("crimson_descent"));
         }
 
         [Test]
@@ -674,8 +700,7 @@ namespace Zindan.Tests
 
             var fin = CommandProcessor.Execute(state, new FinalizePendingRollCommand(), rng, scenario);
             Assert.That(fin.Events, Contains.Item("ROLL_FULL_SUCCESS"));
-            Assert.That(state.CurrentSceneId, Is.EqualTo("ending_obelisk_awakened"));
-            Assert.That(state.EndingId, Is.EqualTo("obelisk_awakened"));
+            Assert.That(state.CurrentSceneId, Is.EqualTo("ch2_outro_obelisk"));
         }
 
         [Test]
@@ -707,9 +732,176 @@ namespace Zindan.Tests
                 AllowAssistWindow = false
             }, rng, scenario);
 
-            Assert.That(stand.Events, Contains.Item("ENDING_REACHED:scarred_survivors"));
-            Assert.That(state.CurrentSceneId, Is.EqualTo("ending_scarred_survivors"));
-            Assert.That(state.EndingId, Is.EqualTo("scarred_survivors"));
+            Assert.That(stand.Events, Contains.Item("SCENE_CHANGED:ch2_outro_scarred"));
+            Assert.That(state.CurrentSceneId, Is.EqualTo("ch2_outro_scarred"));
+        }
+
+        [Test]
+        public void MinesEntry_ResetsThreatClockToMadenCokusuAndEmitsRegionChangedMines()
+        {
+            var scenario = ScenarioLoader.LoadFromFile(ResolveScenarioJsonPath());
+            var rng = new FixedRandomProvider(3);
+            var state = PartyState.CreateDefault(rng, GamePlayMode.Solo);
+            state.CurrentSceneId = "ch2_outro_obelisk";
+            state.CurrentRegionId = "forest";
+            state.ThreatClock.CurrentSegments = 4;
+            state.ThreatClock.TriggeredCount = 1;
+
+            var res = CommandProcessor.Execute(state, new ExecuteD20CheckCommand
+            {
+                ActorId = "mira",
+                ChoiceId = "transition_to_mines_obelisk",
+                AllowAssistWindow = false
+            }, rng, scenario);
+
+            Assert.That(res.Success, Is.True);
+            Assert.That(res.Events, Contains.Item("REGION_CHANGED:mines"));
+            Assert.That(res.Events, Contains.Item("CLOCK_RESET:Maden Çöküşü"));
+            Assert.That(state.Flags, Contains.Item("ch2_obelisk_ally"));
+            Assert.That(state.CurrentRegionId, Is.EqualTo("mines"));
+            Assert.That(state.ThreatClock.CurrentSegments, Is.EqualTo(0));
+            Assert.That(state.ThreatClock.TriggeredCount, Is.EqualTo(0));
+            Assert.That(state.ThreatClock.Name, Is.EqualTo("Maden Çöküşü"));
+        }
+
+        [Test]
+        public void Act7MiraSeal_GrantsBrokenSealClueAndPartyBonus()
+        {
+            var scenario = ScenarioLoader.LoadFromFile(ResolveScenarioJsonPath());
+            var rng = new FixedRandomProvider(3, 3, 3, 3, 3, 3, 3, 3, 15);
+            var state = PartyState.CreateDefault(rng, GamePlayMode.Solo);
+            state.CurrentSceneId = "act7_mines_entry";
+            state.CurrentRegionId = "mines";
+            int bonusBefore = state.PartyInfoBonus;
+
+            var res = CommandProcessor.Execute(state, new ExecuteD20CheckCommand
+            {
+                ActorId = "mira",
+                ChoiceId = "act7_mira_seal",
+                AllowAssistWindow = false
+            }, rng, scenario);
+
+            Assert.That(res.Events, Contains.Item("ROLL_FULL_SUCCESS"));
+            Assert.That(state.Flags, Contains.Item("clue_broken_seal"));
+            Assert.That(state.PartyInfoBonus, Is.EqualTo(bonusBefore + 2));
+            Assert.That(state.CurrentSceneId, Is.EqualTo("act8_brokk_vote"));
+        }
+
+        [Test]
+        public void Act7KaelForge_DeepBurnScarGrantsSynergyBonusAndAutoGuard()
+        {
+            var scenario = ScenarioLoader.LoadFromFile(ResolveScenarioJsonPath());
+            // Roll d20 = 10 + baseMod(2) + scar_deep_burn synergy(3) = 15 (Full Success!)
+            var rng = new FixedRandomProvider(3, 3, 3, 3, 3, 3, 3, 3, 10);
+            var state = PartyState.CreateDefault(rng, GamePlayMode.Solo);
+            state.CurrentSceneId = "act7_mines_entry";
+            state.CurrentRegionId = "mines";
+            state.GetCharacter("kael").Scars.Add("scar_deep_burn");
+            state.GetCharacter("vex").Hp = 5;
+
+            var res = CommandProcessor.Execute(state, new ExecuteD20CheckCommand
+            {
+                ActorId = "kael",
+                ChoiceId = "act7_kael_forge",
+                AllowAssistWindow = false
+            }, rng, scenario);
+
+            Assert.That(res.Events, Contains.Item("SCAR_SYNERGY_BONUS:scar_deep_burn:3"));
+            Assert.That(res.Events, Contains.Item("ROLL_FULL_SUCCESS"));
+            Assert.That(res.Events, Contains.Item("KAEL_AUTO_GUARD:vex"));
+            Assert.That(state.GetCharacter("kael").GuardingAllyId, Is.EqualTo("vex"));
+            Assert.That(state.Flags, Contains.Item("brokk_forge_respect"));
+        }
+
+        [Test]
+        public void Act7VexSulfurWard_HealsParty6HpAndCleansesPoison()
+        {
+            var scenario = ScenarioLoader.LoadFromFile(ResolveScenarioJsonPath());
+            var rng = new FixedRandomProvider(3, 3, 3, 3, 3, 3, 3, 3, 15);
+            var state = PartyState.CreateDefault(rng, GamePlayMode.Solo);
+            state.CurrentSceneId = "act7_mines_entry";
+            state.CurrentRegionId = "mines";
+
+            var kael = state.GetCharacter("kael");
+            var doran = state.GetCharacter("doran");
+            kael.Hp = 12;
+            doran.Hp = 9;
+            doran.IsDowned = true;
+            kael.ForesightDice[0].Status = ForesightDieStatus.Poisoned;
+            doran.ForesightDice[0].Status = ForesightDieStatus.Poisoned;
+
+            var res = CommandProcessor.Execute(state, new ExecuteD20CheckCommand
+            {
+                ActorId = "vex",
+                ChoiceId = "act7_vex_vent",
+                AllowAssistWindow = false
+            }, rng, scenario);
+
+            Assert.That(res.Events, Contains.Item("PARTY_HEALED:6"));
+            Assert.That(res.Events, Contains.Item("PARTY_POISON_CLEANSED"));
+            Assert.That(kael.Hp, Is.EqualTo(18));
+            Assert.That(doran.Hp, Is.EqualTo(15));
+            Assert.That(doran.IsDowned, Is.False);
+            Assert.That(state.Characters.SelectMany(c => c.ForesightDice).Any(d => d.Status == ForesightDieStatus.Poisoned), Is.False);
+        }
+
+        [Test]
+        public void Act8BrokkVote_TwoToTwoTie_ResolvesRollOffAndTransitionsToAct9()
+        {
+            var scenario = ScenarioLoader.LoadFromFile(ResolveScenarioJsonPath());
+            // Ordinal order: "vote_brokk_expose" < "vote_brokk_keep_secret" -> give keep_secret higher roll (18 vs 5)
+            var rng = new FixedRandomProvider(3, 3, 3, 3, 3, 3, 3, 3, 5, 18, 0);
+            var state = PartyState.CreateDefault(rng, GamePlayMode.Hotseat);
+            state.CurrentSceneId = "act8_brokk_vote";
+            state.CurrentRegionId = "mines";
+
+            CommandProcessor.Execute(state, new CastVoteCommand { ActorId = "kael", OptionId = "vote_brokk_keep_secret" }, rng, scenario);
+            CommandProcessor.Execute(state, new CastVoteCommand { ActorId = "vex", OptionId = "vote_brokk_keep_secret" }, rng, scenario);
+            CommandProcessor.Execute(state, new CastVoteCommand { ActorId = "mira", OptionId = "vote_brokk_expose" }, rng, scenario);
+            CommandProcessor.Execute(state, new CastVoteCommand { ActorId = "doran", OptionId = "vote_brokk_expose" }, rng, scenario);
+
+            var res = CommandProcessor.Execute(state, new ResolveVoteCommand(), rng, scenario);
+
+            Assert.That(res.Success, Is.True);
+            Assert.That(res.VoteResult.WasTieRollOff, Is.True);
+            Assert.That(res.VoteResult.WinningOptionId, Is.EqualTo("vote_brokk_keep_secret"));
+            Assert.That(state.CurrentSceneId, Is.EqualTo("act9_clutch_forge_pact"));
+            Assert.That(state.GetCharacter("mira").FocusBonus, Is.EqualTo(1));
+            Assert.That(state.GetCharacter("doran").FocusBonus, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Act9BossBrokk_ClutchFailureTransitionsToCollapseEscapeAndEmberScarredEnding()
+        {
+            var scenario = ScenarioLoader.LoadFromFile(ResolveScenarioJsonPath());
+            var rng = new FixedRandomProvider(2, 2, 2, 2, 2, 2, 2, 2, 3);
+            var state = PartyState.CreateDefault(rng, GamePlayMode.Solo);
+            state.CurrentSceneId = "act9_clutch_forge_pact";
+            state.CurrentRegionId = "mines";
+            state.ThreatClock.CurrentSegments = 3;
+
+            var fail = CommandProcessor.Execute(state, new ExecuteD20CheckCommand
+            {
+                ActorId = "kael",
+                ChoiceId = "clutch_forge_roll",
+                AllowAssistWindow = false
+            }, rng, scenario);
+
+            Assert.That(fail.Events, Contains.Item("ROLL_FAILURE"));
+            Assert.That(state.CurrentSceneId, Is.EqualTo("act9_collapse_escape"));
+            Assert.That(state.ThreatClock.CurrentSegments, Is.EqualTo(4));
+            Assert.That(state.GetCharacter("kael").Scars.Count, Is.EqualTo(1));
+
+            var esc = CommandProcessor.Execute(state, new ExecuteD20CheckCommand
+            {
+                ActorId = "kael",
+                ChoiceId = "collapse_escape_push",
+                AllowAssistWindow = false
+            }, rng, scenario);
+
+            Assert.That(esc.Events, Contains.Item("ENDING_REACHED:ember_scarred"));
+            Assert.That(state.CurrentSceneId, Is.EqualTo("ending_ember_scarred"));
+            Assert.That(state.EndingId, Is.EqualTo("ember_scarred"));
         }
     }
 }

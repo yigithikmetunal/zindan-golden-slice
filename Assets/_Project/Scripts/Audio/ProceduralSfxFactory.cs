@@ -58,6 +58,48 @@ namespace Zindan.Audio
             return BuildClip("Proc_ForestWindAmbience", data);
         }
 
+        public static AudioClip CreateMinesForgeAmbienceClip(float durationSeconds = 4.5f)
+        {
+            int count = (int)(SampleRate * durationSeconds);
+            float[] data = new float[count];
+            var rng = new System.Random(127);
+            float brown = 0f;
+            float[] hammerTimes = { 0.85f, 3.10f };
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+                brown = (brown + 0.025f * white) / 1.025f;
+
+                // Deep volcanic cavern rumble
+                float rumble = Mathf.Sin(2f * Mathf.PI * 46f * t) * 0.14f + brown * 2.1f;
+
+                // Faint ember crackle
+                float crackle = rng.NextDouble() > 0.996 ? (float)(rng.NextDouble() * 0.28) : 0f;
+
+                // Distant metallic forge hammer echo
+                float anvil = 0f;
+                for (int k = 0; k < hammerTimes.Length; k++)
+                {
+                    float dt = t - hammerTimes[k];
+                    if (dt >= 0f && dt < 1.05f)
+                    {
+                        float decay = Mathf.Exp(-dt * 4.2f);
+                        float ring = Mathf.Sin(2f * Mathf.PI * 520f * dt) * 0.50f
+                            + Mathf.Sin(2f * Mathf.PI * 845f * dt) * 0.30f
+                            + Mathf.Sin(2f * Mathf.PI * 1290f * dt) * 0.18f;
+                        anvil += ring * decay * 0.28f;
+                    }
+                }
+
+                float env = LoopEnvelope(i, count, 1800);
+                data[i] = Mathf.Clamp((rumble * 0.34f + crackle * 0.25f + anvil) * env, -0.9f, 0.9f);
+            }
+
+            return BuildClip("Proc_MinesForgeAmbience", data);
+        }
+
         public static AudioClip CreateHeartbeatClip(float durationSeconds = 1.1f)
         {
             int count = (int)(SampleRate * durationSeconds);

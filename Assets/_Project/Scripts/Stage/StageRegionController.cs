@@ -29,6 +29,11 @@ namespace Zindan.Stage
         [SerializeField] private Sprite forestMid;
         [SerializeField] private Sprite forestFg;
 
+        [Header("Mines Sprites (Chapter 3)")]
+        [SerializeField] private Sprite minesBg;
+        [SerializeField] private Sprite minesMid;
+        [SerializeField] private Sprite minesFg;
+
         [Header("2D URP Lights & Flickers")]
         [SerializeField] private Light2D globalLight;
         [SerializeField] private Light2D primaryAccentLight;
@@ -116,15 +121,44 @@ namespace Zindan.Stage
 
         private void ApplyRegionVisuals(string regionId)
         {
+            bool isMines = regionId == "mines";
             bool isForest = regionId == "forest";
             float targetH = cameraOrthoSize * 2f * parallaxBleedFactor;
             float targetW = targetH * referenceAspect;
 
-            SwapLayer(bgRenderer, isForest ? forestBg : tavernBg, targetW, targetH);
-            SwapLayer(midRenderer, isForest ? forestMid : tavernMid, targetW, targetH);
-            SwapLayer(fgRenderer, isForest ? forestFg : tavernFg, targetW, targetH);
+            SwapLayer(bgRenderer, isMines ? minesBg : isForest ? forestBg : tavernBg, targetW, targetH);
+            SwapLayer(midRenderer, isMines ? minesMid : isForest ? forestMid : tavernMid, targetW, targetH);
+            SwapLayer(fgRenderer, isMines ? minesFg : isForest ? forestFg : tavernFg, targetW, targetH);
 
-            if (isForest)
+            if (isMines)
+            {
+                if (globalLight != null)
+                {
+                    globalLight.color = Hex("#241412");
+                    globalLight.intensity = 0.34f;
+                }
+                if (primaryAccentLight != null)
+                {
+                    primaryAccentLight.transform.localPosition = new Vector3(4.5f, -3.4f, 0f);
+                    primaryAccentLight.pointLightOuterRadius = 14.5f;
+                    primaryAccentLight.pointLightInnerRadius = 2.8f;
+                }
+                primaryAccentFlicker?.Configure(Hex("#FF6B1A"), Hex("#D92B1C"), 1.55f, 0.15f, 2.2f);
+
+                if (secondaryAccentLight != null)
+                {
+                    secondaryAccentLight.transform.localPosition = new Vector3(-4.6f, 0.4f, 0f);
+                    secondaryAccentLight.pointLightOuterRadius = 11.0f;
+                }
+                secondaryAccentFlicker?.Configure(Hex("#5CA8D6"), Hex("#A8383B"), 0.62f, 0.10f, 1.2f);
+
+                if (npcFocusLight != null)
+                    npcFocusLight.color = Hex("#FFD1A1");
+
+                RetintParticles(primaryParticles, Hex("#FF7824"), 22f);
+                RetintParticles(dustParticles, new Color(0.92f, 0.78f, 0.68f, 0.28f), 18f);
+            }
+            else if (isForest)
             {
                 if (globalLight != null)
                 {
