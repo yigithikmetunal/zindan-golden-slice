@@ -23,11 +23,13 @@ namespace Zindan.Audio
         [SerializeField] private AudioClip forestAmbienceClip;
         [SerializeField] private AudioClip minesAmbienceClip;
         [SerializeField] private AudioClip undercityAmbienceClip;
+        [SerializeField] private AudioClip dungeonAmbienceClip;
         [SerializeField] private AudioClip heartbeatClip;
         [SerializeField] private AudioClip diceRollClip;
         [SerializeField] private AudioClip assistChimeClip;
         [SerializeField] private AudioClip clockBellClip;
         [SerializeField] private AudioClip scarImpactClip;
+        [SerializeField] private AudioClip bossRoarClip;
         [SerializeField] private AudioClip warriorSlashClip;
         [SerializeField] private AudioClip mageBoltClip;
         [SerializeField] private AudioClip scoutArrowClip;
@@ -52,11 +54,13 @@ namespace Zindan.Audio
             if (forestAmbienceClip == null) forestAmbienceClip = RegisterProcedural(ProceduralSfxFactory.CreateForestWindAmbienceClip());
             if (minesAmbienceClip == null) minesAmbienceClip = RegisterProcedural(ProceduralSfxFactory.CreateMinesForgeAmbienceClip());
             if (undercityAmbienceClip == null) undercityAmbienceClip = RegisterProcedural(ProceduralSfxFactory.CreateUndercityAmbienceClip());
+            if (dungeonAmbienceClip == null) dungeonAmbienceClip = RegisterProcedural(ProceduralSfxFactory.CreateDungeonAmbienceClip());
             if (heartbeatClip == null) heartbeatClip = RegisterProcedural(ProceduralSfxFactory.CreateHeartbeatClip());
             if (diceRollClip == null) diceRollClip = RegisterProcedural(ProceduralSfxFactory.CreateDiceRollClip());
             if (assistChimeClip == null) assistChimeClip = RegisterProcedural(ProceduralSfxFactory.CreateAssistChimeClip());
             if (clockBellClip == null) clockBellClip = RegisterProcedural(ProceduralSfxFactory.CreateClockBellClip());
             if (scarImpactClip == null) scarImpactClip = RegisterProcedural(ProceduralSfxFactory.CreateScarImpactClip());
+            if (bossRoarClip == null) bossRoarClip = RegisterProcedural(ProceduralSfxFactory.CreateBossRoarClip());
             if (warriorSlashClip == null) warriorSlashClip = RegisterProcedural(ProceduralSfxFactory.CreateWarriorSlashClip());
             if (mageBoltClip == null) mageBoltClip = RegisterProcedural(ProceduralSfxFactory.CreateMageBoltClip());
             if (scoutArrowClip == null) scoutArrowClip = RegisterProcedural(ProceduralSfxFactory.CreateScoutArrowClip());
@@ -116,13 +120,15 @@ namespace Zindan.Audio
             if (_ambienceSource == null || _activeRegionId == normalized) return;
             _activeRegionId = normalized;
 
-            AudioClip nextClip = normalized == "undercity"
-                ? undercityAmbienceClip
-                : normalized == "mines"
-                    ? minesAmbienceClip
-                    : normalized == "forest"
-                        ? forestAmbienceClip
-                        : tavernAmbienceClip;
+            AudioClip nextClip = normalized == "dungeon"
+                ? dungeonAmbienceClip
+                : normalized == "undercity"
+                    ? undercityAmbienceClip
+                    : normalized == "mines"
+                        ? minesAmbienceClip
+                        : normalized == "forest"
+                            ? forestAmbienceClip
+                            : tavernAmbienceClip;
             if (nextClip == null || _ambienceSource.clip == nextClip) return;
 
             if (_ambienceCrossfadeRoutine != null) StopCoroutine(_ambienceCrossfadeRoutine);
@@ -171,6 +177,7 @@ namespace Zindan.Audio
         public void PlayAssistChime() => PlaySfx(assistChimeClip, 0.95f);
         public void PlayClockBell() => PlaySfx(clockBellClip, 0.9f);
         public void PlayScarImpact() => PlaySfx(scarImpactClip, 1.0f);
+        public void PlayBossRoar() => PlaySfx(bossRoarClip, 1.0f);
 
         public void PlayRoleAttackSfx(string roleKey, bool isCritical = false)
         {

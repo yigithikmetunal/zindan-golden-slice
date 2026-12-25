@@ -5,6 +5,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using Zindan.Audio;
 using Zindan.Core;
+using Zindan.Core.Combat;
 using Zindan.Stage;
 
 namespace Zindan.UI
@@ -19,6 +20,7 @@ namespace Zindan.UI
     {
         [Header("Stage, Audio & UI Sprites")]
         [SerializeField] private TextAsset scenarioJsonAsset;
+        [SerializeField] private TextAsset chapter5JsonAsset;
         [SerializeField] private NpcStagePresenter npcPresenter;
         [SerializeField] private StageRegionController regionController;
         [SerializeField] private GameJuiceController juiceController;
@@ -30,6 +32,7 @@ namespace Zindan.UI
         [Header("Top-Left Threat Clock & Top-Right Slim Pills")]
         [SerializeField] private Image clockRadialFill;
         [SerializeField] private TextMeshProUGUI clockValueText;
+        [SerializeField] private TextMeshProUGUI worldClockText;
         [SerializeField] private Button modeToggleButton;
         [SerializeField] private TextMeshProUGUI modeToggleLabel;
         [SerializeField] private Button fastRollToggleButton;
@@ -53,6 +56,9 @@ namespace Zindan.UI
         [SerializeField] private PartyStripUI partyStripUI;
         [SerializeField] private AssistWindowUI assistWindowUI;
         [SerializeField] private GoldenSliceSummaryUI summaryUI;
+        [SerializeField] private BossHudUI bossHudUI;
+        [SerializeField] private CampInterludeUI campInterludeUI;
+        [SerializeField] private CampaignChronicleUI campaignChronicleUI;
 
         private IRandomProvider _rng;
         private GoldenSliceScenarioData _scenario;
@@ -92,6 +98,7 @@ namespace Zindan.UI
         private void ApplyFontsToSceneLabels()
         {
             ObsidianTheme.ApplyCrispFont(clockValueText);
+            ObsidianTheme.ApplyCrispFont(worldClockText);
             ObsidianTheme.ApplyCrispFont(modeToggleLabel);
             ObsidianTheme.ApplyCrispFont(fastRollToggleLabel);
             ObsidianTheme.ApplyCrispFont(stanceCycleLabel);
@@ -104,23 +111,32 @@ namespace Zindan.UI
 
         private void LoadScenario()
         {
-            if (scenarioJsonAsset != null && !string.IsNullOrEmpty(scenarioJsonAsset.text))
+            string baseJson = scenarioJsonAsset != null && !string.IsNullOrEmpty(scenarioJsonAsset.text)
+                ? scenarioJsonAsset.text
+                : TryReadDataFile("story_golden_slice.json");
+
+            if (string.IsNullOrEmpty(baseJson))
             {
-                _scenario = ScenarioLoader.LoadFromJson(scenarioJsonAsset.text);
+                Debug.LogError("[Zindan] story_golden_slice.json bulunamadı!");
                 return;
             }
 
-            string path = Path.Combine(Application.dataPath, "_Project", "Data", "story_golden_slice.json");
-            if (!File.Exists(path))
-            {
-                path = Path.Combine(Application.streamingAssetsPath, "Data", "story_golden_slice.json");
-            }
-            if (!File.Exists(path))
-            {
-                Debug.LogError($"[Zindan] story_golden_slice.json bulunamadı: {path}");
-                return;
-            }
-            _scenario = ScenarioLoader.LoadFromFile(path);
+            string ch5Json = chapter5JsonAsset != null && !string.IsNullOrEmpty(chapter5JsonAsset.text)
+                ? chapter5JsonAsset.text
+                : TryReadDataFile("story_chapter5_kizil_zindan.json");
+
+            _scenario = !string.IsNullOrEmpty(ch5Json)
+                ? ScenarioLoader.LoadCampaign(baseJson, ch5Json)
+                : ScenarioLoader.LoadFromJson(baseJson);
+        }
+
+        private static string TryReadDataFile(string fileName)
+        {
+            string p1 = Path.Combine(Application.dataPath, "_Project", "Data", fileName);
+            if (File.Exists(p1)) return File.ReadAllText(p1);
+            string p2 = Path.Combine(Application.streamingAssetsPath, "Data", fileName);
+            if (File.Exists(p2)) return File.ReadAllText(p2);
+            return string.Empty;
         }
 
         public void StartNewSlice(GamePlayMode mode)
@@ -128,7 +144,9 @@ namespace Zindan.UI
             if (_scenario == null) LoadScenario();
             if (_scenario == null) return;
 
-            _state = PartyState.CreateDefault(_rng, mode);
+            _state = _scenario.IsFullCampaign
+                ? PartyState.CreateCampaignDefault(_rng, mode)
+                : PartyState.CreateDefault(_rng, mode);
             _state.CurrentSceneId = _scenario.StartSceneId;
             _selectedActorId = _state.Characters[0].Id;
             _selectedSelfDieId = string.Empty;
@@ -136,7 +154,12 @@ namespace Zindan.UI
             _lastAppliedRegion = "tavern";
 
             regionController?.SetRegionImmediate("tavern");
+            regionController?.ApplyWorldClockAtmosphere(0);
+            juiceController?.SetWorldClockCrimsonTint(0);
             summaryUI?.Hide();
+            campaignChronicleUI?.Hide();
+            campInterludeUI?.Hide();
+            bossHudUI?.Hide();
             assistWindowUI?.Hide();
             juiceController?.SetClutchFocus(false);
             RefreshAll();
@@ -236,6 +259,28 @@ namespace Zindan.UI
             if (summaryUI != null)
             {
                 summaryUI.OnReplayRequested += () => StartNewSlice(_state != null ? _state.PlayMode : GamePlayMode.Solo);
+            }
+
+            if (campInterludeUI != null)
+            {
+                campInterludeUI.OnCampActionSelected += action =>
+                {
+                    RunCommand(new SelectCampActionCommand
+                    {
+                        ActorId = _selectedActorId,
+                        Action = action,
+                        FocusTargetCharacterId = _selectedActorId
+                    });
+                };
+                campInterludeUI.OnAdvanceChapterRequested += () =>
+                {
+                    RunCommand(new AdvanceToNextChapterCommand());
+                };
+            }
+
+            if (campaignChronicleUI != null)
+            {
+                campaignChronicleUI.OnRestartCampaignRequested += () => StartNewSlice(_state != null ? _state.PlayMode : GamePlayMode.Solo);
             }
         }
 
@@ -408,6 +453,16 @@ namespace Zindan.UI
                 {
                     audioManager?.PlayAssistChime();
                 }
+                else if (ev.StartsWith("BOSS_PHASE_CHANGED:"))
+                {
+                    juiceController?.PlayBossPhaseTransitionJuice();
+                }
+                else if (ev.StartsWith("WORLD_CLOCK_STAGE:"))
+                {
+                    int stage = (int)CampaignConsequenceEngine.GetWorldClockStage(_state);
+                    regionController?.ApplyWorldClockAtmosphere(stage);
+                    juiceController?.SetWorldClockCrimsonTint(stage);
+                }
             }
 
             return lungeHeroId;
@@ -478,16 +533,45 @@ namespace Zindan.UI
                 regionController?.TransitionToRegion(scene.RegionId);
             }
 
-            npcPresenter?.QueueShowNpc(scene != null ? scene.SpeakerId : "npc_soren");
+            string speakerId = (scene == null || scene.HideNpc) ? "none" : scene.SpeakerId;
+            npcPresenter?.QueueShowNpc(speakerId);
             RefreshTopHud();
             partyStripUI?.Render(_state, _selectedActorId, _selectedSelfDieId);
 
-            if (scene != null && scene.SceneType == "Ending")
+            if (_state.ActiveCamp != null)
             {
-                summaryUI?.Show(_state, scene);
+                bossHudUI?.Hide();
+                campInterludeUI?.Render(_state);
+                return;
+            }
+            campInterludeUI?.Hide();
+
+            if ((scene != null && scene.SceneType == "Ending") || _state.EndingId == CampaignConsequenceEngine.AgeOfAshEndingId)
+            {
+                bossHudUI?.Hide();
+                var endScene = scene != null && scene.SceneType == "Ending"
+                    ? scene
+                    : _scenario.GetScene($"ending_{_state.EndingId}");
+                if (_state.CampaignMode && campaignChronicleUI != null)
+                {
+                    summaryUI?.Hide();
+                    campaignChronicleUI.Show(_state, endScene);
+                }
+                else
+                {
+                    summaryUI?.Show(_state, endScene);
+                }
                 return;
             }
 
+            if (_state.ActiveBoss != null && !_state.ActiveBoss.IsResolved)
+            {
+                bossHudUI?.Render(_state.ActiveBoss);
+                RefreshBossPanel(_state.ActiveBoss);
+                return;
+            }
+
+            bossHudUI?.Hide();
             RefreshStoryPanel(scene);
         }
 
@@ -505,6 +589,13 @@ namespace Zindan.UI
             }
             if (clockValueText != null)
                 clockValueText.text = $"{clk.Name.ToUpperInvariant()}\n<size=18><color=#6E1419>{clk.CurrentSegments} / {clk.TotalSegments}</color></size>";
+
+            if (worldClockText != null && _state.WorldClock != null)
+            {
+                int wc = _state.WorldClock.CurrentSegments;
+                string stageLabel = CampaignConsequenceEngine.GetWorldClockStageLabel(CampaignConsequenceEngine.GetWorldClockStage(_state));
+                worldClockText.text = $"BÖLÜM {_state.CurrentChapter}/5  •  UYANIŞ {wc}/{_state.WorldClock.TotalSegments} ({stageLabel})";
+            }
 
             if (modeToggleLabel != null)
                 modeToggleLabel.text = _state.PlayMode == GamePlayMode.Solo ? "Mod: SOLO" : "Mod: HOTSEAT";
@@ -563,9 +654,153 @@ namespace Zindan.UI
             for (int i = choicesContainer.childCount - 1; i >= 0; i--)
                 Destroy(choicesContainer.GetChild(i).gameObject);
 
-            foreach (var choice in scene.Choices)
+            var availableChoices = CampaignConsequenceEngine.GetAvailableChoices(_state, scene);
+            foreach (var choice in availableChoices)
             {
                 CreateChoiceButton(scene, choice);
+            }
+        }
+
+        private void RefreshBossPanel(BossState boss)
+        {
+            if (boss == null) return;
+            var actor = _state.GetCharacter(_selectedActorId) ?? _state.ActiveCharacter;
+
+            if (speakerHeaderText != null)
+                speakerHeaderText.text = $"{boss.DisplayName.ToUpperInvariant()}\n<size=11><color=#3B2B1E>{boss.CurrentPhase.Title} • Tur {boss.RoundNumber}</color></size>";
+            if (sceneTitleText != null)
+                sceneTitleText.text = $"Boss Savaşı — {boss.CurrentPhase.Title}";
+
+            string rev = boss.CurrentPhase.RevelationText;
+            string last = string.IsNullOrEmpty(boss.LastBossMessage) ? string.Empty : $"\n\n<color=#6E1419><b>{boss.LastBossMessage}</b></color>";
+            if (narrativeBodyText != null)
+                narrativeBodyText.text = $"{rev}{last}\n\n<color=#110B07><b><i>Aktif Kahraman: {actor?.Name} — Hamleni seç (d20 + Öngörü + Duruş).</i></b></color>";
+
+            if (choicesContainer == null) return;
+            for (int i = choicesContainer.childCount - 1; i >= 0; i--)
+                Destroy(choicesContainer.GetChild(i).gameObject);
+
+            if (actor != null && !actor.IsDowned && !actor.IsPermanentlyOut && !boss.ActedHeroIdsThisRound.Contains(actor.Id))
+            {
+                int dc = Mathf.Max(11, boss.CurrentPhase.ArmorDc + boss.ArmorDcOffset);
+                CreateBossActionButton(actor.Id, BossPlayerActionType.Strike, "Saldırı (Çelik / Vuruş)", "Boss kalkanına ve canına doğrudan darbe indir.", $"{dc}+", false);
+                CreateBossActionButton(actor.Id, BossPlayerActionType.SolveRune, "Rün Çöz (Kalkan Del)", "Kalkan varsa ekstra +4 hasar verir. [Rün Yankısı +3]", $"{dc}+", false);
+                CreateBossActionButton(actor.Id, BossPlayerActionType.SetTrap, "Tuzak Kur (Niyet Boz)", "Boss'un sıradaki niyetini yarıya indir.", $"{dc}+", false);
+                if (boss.UnlockSilentSealRoute)
+                    CreateBossActionButton(actor.Id, BossPlayerActionType.BindSeal, $"Mührü Bağla ({boss.SealProgress}/{boss.SealGoal})", "Sessiz Mühür alternatif finalini ilerlet.", $"{dc}+", false);
+                if (boss.UnlockBrokenCrownRoute)
+                    CreateBossActionButton(actor.Id, BossPlayerActionType.ExposeBetrayal, $"İhaneti İfşa Et ({boss.ExposeProgress}/{boss.ExposeGoal})", "Kırık Tacın Hesabı finalini ilerlet.", $"{dc}+", false);
+                if (actor.Role == HeroRole.Warrior)
+                    CreateBossActionButton(actor.Id, BossPlayerActionType.SupportGuard, "Arkadaşı Koru (Kalkan)", "Seçilen/yaralı yoldaşın sıradaki hasarını üstlen.", "DST", false);
+                if (actor.Role == HeroRole.Alchemist)
+                    CreateBossActionButton(actor.Id, BossPlayerActionType.SupportCleanseAndHeal, "Arıt ve Kaldır (Simya)", "Zehir temizler ve yere düşen arkadaşı ayağa kaldırır.", "DST", false);
+                if (actor.Role == HeroRole.Warrior && boss.KaelSacrificeAvailable)
+                    CreateBossActionButton(actor.Id, BossPlayerActionType.KaelSacrificeStrike, "Son Fedakârlık (Kael)", "Kael 0 HP'ye inerek 18 mutlak hasar + Mühür ilerletir!", "FED", true);
+            }
+
+            CreateActionBanner(
+                "BossTurunuCoz",
+                "◈ Boss Turunu Çözümle (Sıradaki Niyet)",
+                boss.NextIntent != null ? $"{boss.NextIntent.Title}: {boss.NextIntent.Description}" : "Düşman hamlesini uygula.",
+                "TUR",
+                true,
+                () => RunCommand(new ResolveBossTurnCommand()));
+        }
+
+        private void CreateBossActionButton(string actorId, BossPlayerActionType actionType, string label, string desc, string badge, bool isDanger)
+        {
+            CreateActionBanner($"BossAct_{actionType}", label, desc, badge, isDanger, () =>
+            {
+                bool rollsD20 = actionType != BossPlayerActionType.SupportGuard
+                                && actionType != BossPlayerActionType.SupportCleanseAndHeal
+                                && actionType != BossPlayerActionType.KaelSacrificeStrike;
+                if (rollsD20)
+                {
+                    audioManager?.PlayDiceRoll();
+                    juiceController?.SetClutchFocus(true);
+                }
+
+                var res = RunCommand(new ExecuteBossPlayerActionCommand
+                {
+                    ActorId = actorId,
+                    ActionType = actionType,
+                    SelfForesightDieId = _selectedSelfDieId,
+                    AllowAssistWindow = true
+                });
+                _selectedSelfDieId = string.Empty;
+
+                if (res.Events.Contains("ASSIST_WINDOW_OPENED") && _state.PendingRoll != null)
+                {
+                    assistWindowUI?.ShowRoll(_state, _state.PendingRoll);
+                }
+                else if (rollsD20)
+                {
+                    juiceController?.SetClutchFocus(false);
+                }
+            });
+        }
+
+        private void CreateActionBanner(string id, string label, string desc, string rightTag, bool isDanger, System.Action onClick)
+        {
+            var go = new GameObject(id);
+            go.transform.SetParent(choicesContainer, false);
+            var rect = go.AddComponent<RectTransform>();
+            rect.localScale = Vector3.one;
+
+            var bg = go.AddComponent<Image>();
+            if (uiSprites != null && uiSprites.buttonBanner != null)
+            {
+                bg.sprite = uiSprites.buttonBanner;
+                bg.type = Image.Type.Sliced;
+            }
+            bg.color = isDanger
+                ? new Color(0.96f, 0.80f, 0.76f, 0.98f)
+                : ObsidianTheme.ParchmentTint;
+
+            var hlg = go.AddComponent<HorizontalLayoutGroup>();
+            hlg.padding = new RectOffset(14, 14, 6, 6);
+            hlg.spacing = 10f;
+            hlg.childControlHeight = true;
+            hlg.childControlWidth = true;
+            hlg.childForceExpandWidth = false;
+            hlg.childAlignment = TextAnchor.MiddleLeft;
+
+            var le = go.AddComponent<LayoutElement>();
+            le.minHeight = 52f;
+
+            var btn = go.AddComponent<Button>();
+            btn.onClick.AddListener(() => onClick?.Invoke());
+            go.AddComponent<GrimoireButtonFX>().CaptureCurrentAsBase();
+
+            var txtGo = new GameObject("Label");
+            txtGo.transform.SetParent(go.transform, false);
+            var txt = txtGo.AddComponent<TextMeshProUGUI>();
+            ObsidianTheme.ApplyCrispFont(txt);
+            txt.fontSize = 13.5f;
+            txt.fontStyle = FontStyles.Bold;
+            txt.color = ObsidianTheme.TextPrimary;
+            txt.alignment = TextAlignmentOptions.MidlineLeft;
+            txt.textWrappingMode = TextWrappingModes.Normal;
+            txt.richText = true;
+            txt.text = $"{label}\n<size=10.5><color=#3B2B1E>{desc}</color></size>";
+            txt.raycastTarget = false;
+            txt.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+
+            if (!string.IsNullOrEmpty(rightTag))
+            {
+                var tagGo = new GameObject("Tag");
+                tagGo.transform.SetParent(go.transform, false);
+                var tagTxt = tagGo.AddComponent<TextMeshProUGUI>();
+                ObsidianTheme.ApplyCrispFont(tagTxt);
+                tagTxt.fontSize = 11f;
+                tagTxt.fontStyle = FontStyles.Bold;
+                tagTxt.color = isDanger ? ObsidianTheme.StatusThreat : ObsidianTheme.HeadingAccent;
+                tagTxt.alignment = TextAlignmentOptions.MidlineRight;
+                tagTxt.text = rightTag;
+                tagTxt.raycastTarget = false;
+                var tLe = tagGo.AddComponent<LayoutElement>();
+                tLe.preferredWidth = 38f;
+                tLe.flexibleWidth = 0f;
             }
         }
 

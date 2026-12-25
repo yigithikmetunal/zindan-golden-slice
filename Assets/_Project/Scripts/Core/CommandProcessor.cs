@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Zindan.Core.Combat;
 
 namespace Zindan.Core
 {
@@ -54,10 +55,73 @@ namespace Zindan.Core
                     return WrapForesight(state, ForesightPool.UnlockDieWithHp(state.GetCharacter(cmd.ActorId), cmd.DieId), res);
 
                 case VexCleanseDieCommand cmd:
-                    return WrapForesight(state, ForesightPool.VexCleansePoisonedDie(state.GetCharacter(cmd.ActorId), state.GetCharacter(cmd.TargetCharacterId), cmd.DieId), res);
+                    return WrapForesight(state, ForesightPool.VexCleansePoisonedDie(state.GetCharacter(cmd.ActorId), state.GetCharacter(cmd.TargetCharacterId), cmd.DieId, res.Events), res);
 
                 case VexReviveAllyCommand cmd:
                     return WrapForesight(state, ForesightPool.VexReviveDownedAlly(state.GetCharacter(cmd.ActorId), state.GetCharacter(cmd.TargetCharacterId)), res);
+
+                case SelectCampActionCommand cmd:
+                    res.Success = CampInterludeSystem.SelectAction(state, cmd.Action, cmd.FocusTargetCharacterId, rng, res.Events, out string campMsg);
+                    res.Message = campMsg;
+                    if (res.Success) AppendLog(state, campMsg);
+                    return res;
+
+                case AdvanceToNextChapterCommand _:
+                    if (state.ActiveCamp == null)
+                    {
+                        res.Message = "Geçiş yapılacak aktif kamp molası yok.";
+                        return res;
+                    }
+                    string nextFromCamp = CampInterludeSystem.AdvanceFromCamp(state, scenario, rng, res.Events);
+                    if (scenario != null && !string.IsNullOrEmpty(nextFromCamp))
+                        TransitionToScene(state, nextFromCamp, scenario, rng, res.Events);
+                    res.Success = true;
+                    res.Message = $"Bölüm {state.CurrentChapter} başladı.";
+                    AppendLog(state, res.Message);
+                    return res;
+
+                case StartBossEncounterCommand cmd:
+                    var startedBoss = BossEncounterEngine.StartEncounter(state, cmd.BossId, cmd.OpeningTactic, rng, res.Events);
+                    res.Success = startedBoss != null;
+                    res.Message = startedBoss != null ? $"{startedBoss.DisplayName} savaşı başladı!" : "Boss başlatılamadı.";
+                    AppendLog(state, res.Message);
+                    return res;
+
+                case ExecuteBossPlayerActionCommand cmd:
+                    var bossOutcome = BossEncounterEngine.BeginPlayerAction(
+                        state, cmd.ActorId, cmd.ActionType, cmd.StanceOverride, cmd.SelfForesightDieId,
+                        cmd.TargetAllyId, cmd.AllowAssistWindow, rng, scenario, res.Events);
+                    res.Success = bossOutcome.Success;
+                    res.Message = bossOutcome.Message;
+                    if (!string.IsNullOrEmpty(bossOutcome.Message)) AppendLog(state, bossOutcome.Message);
+                    return res;
+
+                case ResolveBossTurnCommand _:
+                    if (state.ActiveBoss == null || state.ActiveBoss.IsResolved)
+                    {
+                        res.Message = "Aktif boss bulunamadı.";
+                        return res;
+                    }
+                    BossEncounterEngine.ResolveBossRound(state, rng, scenario, res.Events);
+                    res.Success = true;
+                    res.Message = state.ActiveBoss != null
+                        ? $"Boss hamlesini tamamladı — Tur {state.ActiveBoss.RoundNumber}!"
+                        : $"Boss karşılaşması sonuçlandı ({state.EndingId})!";
+                    AppendLog(state, res.Message);
+                    return res;
+
+                case TriggerEndingCommand cmd:
+                    state.ActiveCamp = null;
+                    state.ActiveBoss = null;
+                    state.EndingId = cmd.EndingId ?? string.Empty;
+                    string endingSceneId = $"ending_{state.EndingId}";
+                    if (scenario?.GetScene(endingSceneId) != null)
+                        state.CurrentSceneId = endingSceneId;
+                    res.Success = !string.IsNullOrEmpty(state.EndingId);
+                    res.Message = $"Final tetiklendi: {state.EndingId}.";
+                    res.Events.Add($"ENDING_REACHED:{state.EndingId}");
+                    AppendLog(state, res.Message);
+                    return res;
 
                 case CastVoteCommand cmd:
                     res.Success = PartyVotingSystem.CastVote(state, cmd.ActorId, cmd.OptionId);
@@ -125,10 +189,23 @@ namespace Zindan.Core
                 var chosen = scene?.GetChoice(vote.WinningOptionId);
                 if (chosen != null)
                 {
-                    if (!string.IsNullOrEmpty(chosen.GrantFlag) && !state.Flags.Contains(chosen.GrantFlag))
-                        state.Flags.Add(chosen.GrantFlag);
-                    if (!string.IsNullOrEmpty(chosen.NextSceneId))
+                    if (!string.IsNullOrEmpty(chosen.GrantFlag))
+                        CampaignConsequenceEngine.GrantFlagOrClue(state, chosen.GrantFlag);
+                    if (chosen.WorldClockDelta != 0)
+                        CampaignConsequenceEngine.AdvanceWorldClock(state, chosen.WorldClockDelta, res.Events, scenario);
+                    state.Stats.VoteHistory.Add($"{scene.Title}: {chosen.Label}");
+
+                    bool campaignActive = state.CampaignMode || (scenario != null && scenario.IsFullCampaign);
+                    if (campaignActive && !string.IsNullOrEmpty(chosen.StartBossId))
+                    {
+                        BossEncounterEngine.StartEncounter(state, chosen.StartBossId, chosen.Id, rng, res.Events);
+                        if (!string.IsNullOrEmpty(chosen.NextSceneId))
+                            TransitionToScene(state, chosen.NextSceneId, scenario, rng, res.Events);
+                    }
+                    else if (!string.IsNullOrEmpty(chosen.NextSceneId))
+                    {
                         TransitionToScene(state, chosen.NextSceneId, scenario, rng, res.Events);
+                    }
                 }
             }
 
@@ -156,12 +233,29 @@ namespace Zindan.Core
             // Narrative auto-advance (DC 0, e.g., transition bridge or final escape)
             if (choice != null && choice.Dc <= 0)
             {
-                if (!string.IsNullOrEmpty(choice.GrantFlag) && !state.Flags.Contains(choice.GrantFlag))
-                    state.Flags.Add(choice.GrantFlag);
+                if (!string.IsNullOrEmpty(choice.GrantFlag))
+                    CampaignConsequenceEngine.GrantFlagOrClue(state, choice.GrantFlag);
+                if (choice.WorldClockDelta != 0)
+                    CampaignConsequenceEngine.AdvanceWorldClock(state, choice.WorldClockDelta, res.Events, scenario);
                 res.Success = true;
                 res.Message = choice.SuccessLog;
                 AppendLog(state, choice.SuccessLog);
-                TransitionToScene(state, choice.NextSceneId, scenario, rng, res.Events);
+
+                bool campaignActive = state.CampaignMode || (scenario != null && scenario.IsFullCampaign);
+                if (campaignActive && !string.IsNullOrEmpty(choice.StartBossId))
+                {
+                    BossEncounterEngine.StartEncounter(state, choice.StartBossId, choice.Id, rng, res.Events);
+                    TransitionToScene(state, choice.NextSceneId, scenario, rng, res.Events);
+                }
+                else if (campaignActive && choice.TriggerCampToChapter > 0)
+                {
+                    int fromCh = Math.Max(1, state.CurrentChapter);
+                    CampInterludeSystem.BeginCamp(state, fromCh, choice.TriggerCampToChapter, choice.NextSceneId, res.Events);
+                }
+                else
+                {
+                    TransitionToScene(state, choice.NextSceneId, scenario, rng, res.Events);
+                }
                 return res;
             }
 
@@ -172,7 +266,7 @@ namespace Zindan.Core
                 if (spend.Success) selfBonus = spend.EffectiveBonus;
             }
 
-            int flagBonus = (choice != null && !string.IsNullOrEmpty(choice.BonusFlag) && state.Flags.Contains(choice.BonusFlag))
+            int flagBonus = (choice != null && !string.IsNullOrEmpty(choice.BonusFlag) && CampaignConsequenceEngine.HasFlag(state, choice.BonusFlag))
                 ? choice.BonusFlagModifier
                 : 0;
             int scarBonus = 0;
@@ -193,11 +287,13 @@ namespace Zindan.Core
                     res.Events.Add($"SCAR_SYNERGY_BONUS:{choice.BonusScarId}:{scarBonus}");
                 }
             }
+            int campBonus = state.CampTacticalBonus;
+            state.CampTacticalBonus = 0;
             int modifier = D20Engine.GetCharacterCheckModifier(
                 actor,
                 choice != null && choice.IsScoutOrLieCheck,
                 state.PartyInfoBonus,
-                flagBonus + scarBonus);
+                flagBonus + scarBonus + campBonus);
 
             int baseDc = choice != null ? choice.Dc : D20Engine.StandardFullThreshold;
             int fullThreshold = D20Engine.ComputeEffectiveFullThreshold(baseDc, actor.Stance);
@@ -250,6 +346,14 @@ namespace Zindan.Core
                 return res;
             }
 
+            if (state.ActiveBoss != null && state.ActiveBoss.PendingAction != null)
+            {
+                res.Message = BossEncounterEngine.FinalizePlayerAction(state, scenario, res.Events);
+                res.Success = true;
+                AppendLog(state, res.Message);
+                return res;
+            }
+
             pending.AssistWindowOpen = false;
             pending.Resolved = true;
 
@@ -266,15 +370,20 @@ namespace Zindan.Core
             var scene = scenario?.GetScene(state.CurrentSceneId);
             var choice = scene?.GetChoice(pending.ChoiceId);
 
+            bool campaignActive = state.CampaignMode || (scenario != null && scenario.IsFullCampaign);
+            int prevClockTriggered = state.ThreatClock != null ? state.ThreatClock.TriggeredCount : 0;
+
             if (tier == D20OutcomeTier.Full)
             {
                 res.Events.Add("ROLL_FULL_SUCCESS");
                 if (choice != null)
                 {
-                    if (!string.IsNullOrEmpty(choice.GrantFlag) && !state.Flags.Contains(choice.GrantFlag))
-                        state.Flags.Add(choice.GrantFlag);
+                    if (!string.IsNullOrEmpty(choice.GrantFlag))
+                        CampaignConsequenceEngine.GrantFlagOrClue(state, choice.GrantFlag);
                     if (choice.GrantPartyBonus > 0)
                         state.PartyInfoBonus += choice.GrantPartyBonus;
+                    if (choice.WorldClockDelta != 0)
+                        CampaignConsequenceEngine.AdvanceWorldClock(state, choice.WorldClockDelta, res.Events, scenario);
                     ApplyChoiceSupportEffects(state, choice, res.Events);
                     res.Message = !string.IsNullOrEmpty(choice.SuccessLog) ? choice.SuccessLog : $"Tam Başarı ({pending.Total})!";
                 }
@@ -288,8 +397,8 @@ namespace Zindan.Core
                 res.Events.Add("ROLL_PARTIAL_SUCCESS");
                 if (choice != null)
                 {
-                    if (!string.IsNullOrEmpty(choice.GrantFlag) && !state.Flags.Contains(choice.GrantFlag))
-                        state.Flags.Add(choice.GrantFlag);
+                    if (!string.IsNullOrEmpty(choice.GrantFlag))
+                        CampaignConsequenceEngine.GrantFlagOrClue(state, choice.GrantFlag);
                     if (choice.GrantPartyBonus > 0)
                         state.PartyInfoBonus += choice.GrantPartyBonus;
                     ApplyChoiceSupportEffects(state, choice, res.Events);
@@ -319,10 +428,15 @@ namespace Zindan.Core
                     : $"Başarısızlık ({pending.Total})! Tehdit +2 ve {finalDmg} hasar!";
             }
 
+            if (campaignActive && state.ThreatClock != null && state.ThreatClock.TriggeredCount > prevClockTriggered)
+            {
+                CampaignConsequenceEngine.AdvanceWorldClock(state, 1, res.Events, scenario);
+            }
+
             AppendLog(state, res.Message);
 
             // Scene progression
-            if (choice != null && scenario != null)
+            if (choice != null && scenario != null && state.EndingId != CampaignConsequenceEngine.AgeOfAshEndingId)
             {
                 bool succeeded = tier == D20OutcomeTier.Full || (tier == D20OutcomeTier.Partial && !pending.IsClutch)
                     || (tier == D20OutcomeTier.Partial && state.ThreatClock.CurrentSegments < state.ThreatClock.TotalSegments);
@@ -362,7 +476,11 @@ namespace Zindan.Core
                 {
                     if (c.IsPermanentlyOut) continue;
                     c.Hp = Math.Min(c.MaxHp, c.Hp + choice.HealPartyAmount);
-                    if (c.Hp > 0 && c.IsDowned) c.IsDowned = false;
+                    if (c.Hp > 0 && c.IsDowned)
+                    {
+                        c.IsDowned = false;
+                        c.DownedTurnsRemaining = 0;
+                    }
                 }
                 events?.Add($"PARTY_HEALED:{choice.HealPartyAmount}");
             }
@@ -423,16 +541,25 @@ namespace Zindan.Core
             IRandomProvider rng,
             List<string> events)
         {
-            var next = scenario.GetScene(nextSceneId);
+            string resolvedId = CampaignConsequenceEngine.ResolveDynamicSceneId(state, nextSceneId, scenario);
+            var next = scenario.GetScene(resolvedId);
             if (next == null) return;
 
             state.CurrentSceneId = next.Id;
             events.Add($"SCENE_CHANGED:{next.Id}");
 
+            if (next.ChapterNumber > 0)
+                state.CurrentChapter = next.ChapterNumber;
+
             if (!string.IsNullOrEmpty(next.RegionId) && state.CurrentRegionId != next.RegionId)
             {
                 state.CurrentRegionId = next.RegionId;
                 events.Add($"REGION_CHANGED:{next.RegionId}");
+            }
+
+            if (next.WorldClockDelta != 0)
+            {
+                CampaignConsequenceEngine.AdvanceWorldClock(state, next.WorldClockDelta, events, scenario);
             }
 
             if (!string.IsNullOrEmpty(next.ResetThreatClockName) && state.ThreatClock != null)
@@ -451,6 +578,8 @@ namespace Zindan.Core
                 var (lo, ld, po, pd) = ForesightPool.ApplySpellhunterCounter(state, rng);
                 if (!string.IsNullOrEmpty(ld)) events.Add($"ENEMY_LOCKED_DIE:{lo}:{ld}");
                 if (!string.IsNullOrEmpty(pd)) events.Add($"ENEMY_POISONED_DIE:{po}:{pd}");
+                if (state.CampaignMode || scenario.IsFullCampaign)
+                    CampaignConsequenceEngine.ApplyWorldClockCounterPressure(state, rng, events);
             }
 
             if (next.SceneType == "Ending" && !string.IsNullOrEmpty(next.EndingId))

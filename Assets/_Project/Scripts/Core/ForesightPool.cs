@@ -101,6 +101,14 @@ namespace Zindan.Core
                 return new ForesightActionResult { Success = false, Message = "Kullanılabilir Öngörü zarı bulunamadı." };
 
             int poisonDmg = die.Status == ForesightDieStatus.Poisoned ? PoisonDamage : 0;
+            bool acidImmunity = false;
+            if (die.Status == ForesightDieStatus.Poisoned && character.Scars != null && character.Scars.Contains("scar_acid_mark"))
+            {
+                poisonDmg = 0;
+                acidImmunity = true;
+                character.Hp = Math.Min(character.MaxHp, character.Hp + 2);
+                events?.Add("SCAR_SYNERGY_VEX_ACID_IMMUNITY:2");
+            }
             int bonus = die.Value + die.OverloadBonus;
 
             die.Used = true;
@@ -118,7 +126,9 @@ namespace Zindan.Core
                 Success = true,
                 EffectiveBonus = bonus,
                 HpCostOrDamage = poisonDmg,
-                Message = $"{character.Name} +{bonus} Öngörü zarı harcadı."
+                Message = acidImmunity
+                    ? $"{character.Name} +{bonus} Öngörü zarı harcadı (Asit İzi: zehir emildi, +2 HP)."
+                    : $"{character.Name} +{bonus} Öngörü zarı harcadı."
             };
         }
 
@@ -260,8 +270,9 @@ namespace Zindan.Core
             };
         }
 
-        /// <summary>Vex (Simyacı): cleanses any Poisoned die across the party.</summary>
-        public static ForesightActionResult VexCleansePoisonedDie(CharacterState vex, CharacterState target, string dieId)
+        /// <summary>Vex (Simyacı): cleanses any Poisoned die across the party. With Asit İzi scar, also restores +2 HP.</summary>
+        public static ForesightActionResult VexCleansePoisonedDie(
+            CharacterState vex, CharacterState target, string dieId, List<string> events = null)
         {
             if (vex == null || vex.Role != HeroRole.Alchemist || vex.IsDowned || vex.IsPermanentlyOut)
                 return new ForesightActionResult { Success = false, Message = "Yalnızca ayaktaki Vex zehir temizleyebilir." };
@@ -274,10 +285,18 @@ namespace Zindan.Core
                 return new ForesightActionResult { Success = false, Message = "Zehirli zar bulunamadı." };
 
             die.Status = ForesightDieStatus.Normal;
+            bool hasAcidMark = vex.Scars != null && vex.Scars.Contains("scar_acid_mark");
+            if (hasAcidMark)
+            {
+                target.Hp = Math.Min(target.MaxHp, target.Hp + 2);
+                events?.Add("SCAR_SYNERGY_VEX_ACID_IMMUNITY:2");
+            }
             return new ForesightActionResult
             {
                 Success = true,
-                Message = $"Vex panzehirle {target.Name}'in zehirli zarını (+{die.Value}) temizledi."
+                Message = hasAcidMark
+                    ? $"Vex (Asit İzi) zehri bedelsiz arıttı ve {target.Name} +2 HP yenilendi (+{die.Value})."
+                    : $"Vex panzehirle {target.Name}'in zehirli zarını (+{die.Value}) temizledi."
             };
         }
 
@@ -292,6 +311,7 @@ namespace Zindan.Core
             int recoverHp = Math.Max(1, (int)Math.Round(ally.MaxHp * ScarManager.RecoveryRatio));
             ally.Hp = Math.Max(ally.Hp, recoverHp);
             ally.IsDowned = false;
+            ally.DownedTurnsRemaining = 0;
             return new ForesightActionResult
             {
                 Success = true,

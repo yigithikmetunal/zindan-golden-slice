@@ -48,9 +48,30 @@ namespace Zindan.Core
             new ScarDefinition("scar_paranoia", "Paranoya", "Pusu ve yalanları +1 kolay sezme", "Sosyal zarlarda -1 güven")
         };
 
+        public static readonly IReadOnlyList<ScarDefinition> AllScars = new List<ScarDefinition>
+        {
+            new ScarDefinition("scar_deep_burn", "Derin Yanık", "+2 Hasar (Ateş öfkesi) • Alev dalgasında 1× yarı hasar", "-3 Maksimum Can"),
+            new ScarDefinition("scar_cracked_rib", "Çatlak Kaburga", "+1 Savunma iradesi", "Agresif duruşta +1 alınan hasar"),
+            new ScarDefinition("scar_paranoia", "Paranoya", "Pusu ve yalanları +1 kolay sezme • İhanette +3 sinerji", "Sosyal zarlarda -1 güven"),
+            new ScarDefinition("scar_rune_echo", "Rün Yankısı", "Obelisk ve mühür rünlerinde +3 sinerji", "-2 Maksimum Can"),
+            new ScarDefinition("scar_acid_mark", "Asit İzi", "Zehir temizleme bedelsiz ve +2 HP yeniler", "Ateş hasarına +1 hassasiyet")
+        };
+
+        public static string GetSignatureScarId(HeroRole role)
+        {
+            switch (role)
+            {
+                case HeroRole.Warrior: return "scar_deep_burn";
+                case HeroRole.Mage: return "scar_rune_echo";
+                case HeroRole.Scout: return "scar_paranoia";
+                case HeroRole.Alchemist: return "scar_acid_mark";
+                default: return "scar_deep_burn";
+            }
+        }
+
         public static ScarDefinition GetScar(string scarId)
         {
-            return StarterScars.FirstOrDefault(s => s.Id == scarId);
+            return AllScars.FirstOrDefault(s => s.Id == scarId);
         }
 
         public static DamageResolution ApplyDamage(
@@ -95,10 +116,23 @@ namespace Zindan.Core
                 return res;
             }
 
-            var nextScar = StarterScars.FirstOrDefault(s => !actualTarget.Scars.Contains(s.Id)) ?? StarterScars[0];
+            string signatureId = GetSignatureScarId(actualTarget.Role);
+            ScarDefinition nextScar = null;
+            if (!actualTarget.Scars.Contains(signatureId))
+            {
+                nextScar = GetScar(signatureId);
+            }
+            if (nextScar == null)
+            {
+                nextScar = StarterScars.FirstOrDefault(s => !actualTarget.Scars.Contains(s.Id)) ?? StarterScars[0];
+            }
             actualTarget.Scars.Add(nextScar.Id);
             actualTarget.IsDowned = true;
             actualTarget.Hp = Math.Max(1, (int)Math.Round(actualTarget.MaxHp * RecoveryRatio));
+            if (state?.ActiveBoss != null && !state.ActiveBoss.IsResolved)
+            {
+                actualTarget.DownedTurnsRemaining = 2;
+            }
 
             res.TriggeredScar = true;
             res.AwardedScarId = nextScar.Id;

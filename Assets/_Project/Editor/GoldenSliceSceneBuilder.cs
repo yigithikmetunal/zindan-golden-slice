@@ -31,6 +31,7 @@ namespace Zindan.Editor
         private const string LitMatPath = EnvDir + "/ZindanSpriteLit2D.mat";
         private const string UnlitMatPath = EnvDir + "/ZindanSpriteUnlit2D.mat";
         private const string ScenarioJsonAssetPath = "Assets/_Project/Data/story_golden_slice.json";
+        private const string Chapter5JsonAssetPath = "Assets/_Project/Data/story_chapter5_kizil_zindan.json";
         private const string ParticleMatPath = UiArtDir + "/ZindanParticleGlow.mat";
         private const string ParticleGlowTexPath = UiArtDir + "/pfx_soft_glow.png";
         private const string TurkishFontAssetPath = ResourcesDir + "/ZindanTurkishSDF.asset";
@@ -57,6 +58,7 @@ namespace Zindan.Editor
             ForestArtGenerator.EnsureForestArtExists();
             MinesArtGenerator.EnsureMinesArtExists();
             UndercityArtGenerator.EnsureUndercityArtExists();
+            CrimsonDungeonArtGenerator.EnsureDungeonArtExists();
             GrimoireUiSprites grimoireSprites = GrimoireUiAssetGenerator.GenerateAll();
             TMP_FontAsset crispFont = ResolveOrCreateCrispTmpFont();
             ObsidianTheme.SetPreferredFont(crispFont);
@@ -82,6 +84,11 @@ namespace Zindan.Editor
             Sprite undercityMidSprite = ConfigureAndLoadRealSprite(UndercityArtGenerator.UndercityMidPath, isTransparent: true);
             Sprite undercityFgSprite = ConfigureAndLoadRealSprite(UndercityArtGenerator.UndercityFgPath, isTransparent: true);
             Sprite cassianSprite = ConfigureAndLoadRealSprite(UndercityArtGenerator.NpcCassianPath, isTransparent: true);
+
+            Sprite dungeonBgSprite = ConfigureAndLoadRealSprite(CrimsonDungeonArtGenerator.DungeonBgPath, isTransparent: false);
+            Sprite dungeonMidSprite = ConfigureAndLoadRealSprite(CrimsonDungeonArtGenerator.DungeonMidPath, isTransparent: true);
+            Sprite dungeonFgSprite = ConfigureAndLoadRealSprite(CrimsonDungeonArtGenerator.DungeonFgPath, isTransparent: true);
+            Sprite vaelgorSprite = ConfigureAndLoadRealSprite(CrimsonDungeonArtGenerator.NpcVaelgorPath, isTransparent: true);
 
             if (bgSprite == null || mgSprite == null || fgSprite == null || alaricSprite == null || sorenSprite == null)
             {
@@ -204,6 +211,7 @@ namespace Zindan.Editor
             Wire(npcPresenter, "vaelenSprite", vaelenSprite);
             Wire(npcPresenter, "brokkSprite", brokkSprite);
             Wire(npcPresenter, "cassianSprite", cassianSprite);
+            Wire(npcPresenter, "vaelgorSprite", vaelgorSprite);
             Wire(npcPresenter, "npcFocusLight", npcLight);
             Wire(npcPresenter, "unlitFlashTemplateMaterial", unlitMat);
             WireFloat(npcPresenter, "focusLightActiveIntensity", 0.85f);
@@ -317,6 +325,17 @@ namespace Zindan.Editor
             var clkText = CreateTmp(clockPanel.transform, "ŞÜPHE VE BASKIN\n<size=18><color=#6E1419>0 / 4</color></size>", 11.5f, ObsidianTheme.TextPrimary, FontStyles.Bold, TextAlignmentOptions.MidlineLeft, crispFont);
             clkText.richText = true;
             clkText.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+
+            // World Clock Badge directly below top-left clock
+            var wcPanel = CreateSlicedPanel(canvasGo.transform, "WorldClockBadge", grimoireSprites.slimPill, ObsidianTheme.ParchmentTint);
+            var wcRect = wcPanel.GetComponent<RectTransform>();
+            wcRect.anchorMin = new Vector2(0f, 1f);
+            wcRect.anchorMax = new Vector2(0f, 1f);
+            wcRect.pivot = new Vector2(0f, 1f);
+            wcRect.anchoredPosition = new Vector2(22f, -108f);
+            wcRect.sizeDelta = new Vector2(300f, 34f);
+            var wcText = CreateTmp(wcPanel.transform, "BÖLÜM 1/5  •  UYANIŞ 0/8 (Sakin)", 11.5f, ObsidianTheme.HeadingAccent, FontStyles.Bold, TextAlignmentOptions.Center, crispFont);
+            Stretch(wcText.rectTransform);
 
             // ---- B. TOP-RIGHT SLIM UTILITY RIBBON (562 x 44) ----
             var topRight = new GameObject("TopRightUtilityBar");
@@ -570,6 +589,137 @@ namespace Zindan.Editor
             Wire(summaryUI, "replayButton", replayBtn);
             sumRoot.SetActive(false);
 
+            // ---- TOP-CENTER BOSS HUD (HP / Shield / Phase / Telegraph Intent) ----
+            var bossHudRoot = CreateSlicedPanel(canvasGo.transform, "BossHudPanel", grimoireSprites.compactCard, ObsidianTheme.ParchmentTint);
+            var bhRect = bossHudRoot.GetComponent<RectTransform>();
+            bhRect.anchorMin = new Vector2(0.5f, 1f);
+            bhRect.anchorMax = new Vector2(0.5f, 1f);
+            bhRect.pivot = new Vector2(0.5f, 1f);
+            bhRect.anchoredPosition = new Vector2(-40f, -18f);
+            bhRect.sizeDelta = new Vector2(540f, 118f);
+            var bhVlg = bossHudRoot.AddComponent<VerticalLayoutGroup>();
+            bhVlg.padding = new RectOffset(18, 18, 10, 10);
+            bhVlg.spacing = 4f;
+            bhVlg.childControlHeight = true;
+            bhVlg.childControlWidth = true;
+            bhVlg.childForceExpandHeight = false;
+
+            var bNameTxt = CreateTmp(bossHudRoot.transform, "BOSS", 16, ObsidianTheme.HeadingAccent, FontStyles.Bold, TextAlignmentOptions.Center, crispFont);
+            bNameTxt.richText = true;
+            var bPhaseTxt = CreateTmp(bossHudRoot.transform, "Faz 1", 11.5f, ObsidianTheme.TextMuted, FontStyles.Bold, TextAlignmentOptions.Center, crispFont);
+            var bBarBg = CreateSolidPanel(bossHudRoot.transform, "BossHpBarBg", new Color(0.06f, 0.04f, 0.04f, 0.94f));
+            bBarBg.AddComponent<LayoutElement>().minHeight = 20f;
+            var bFillGo = CreateSolidPanel(bBarBg.transform, "Fill", ObsidianTheme.AccentCrimson);
+            var bFillImg = bFillGo.GetComponent<Image>();
+            bFillImg.type = Image.Type.Filled;
+            bFillImg.fillMethod = Image.FillMethod.Horizontal;
+            Stretch(bFillImg.rectTransform);
+            var bHpTxt = CreateTmp(bBarBg.transform, "60 / 60 HP", 11.5f, ObsidianTheme.TextOnDark, FontStyles.Bold, TextAlignmentOptions.Center, crispFont);
+            Stretch(bHpTxt.rectTransform);
+            var bIntentTxt = CreateTmp(bossHudRoot.transform, "", 11.5f, ObsidianTheme.TextPrimary, FontStyles.Normal, TextAlignmentOptions.Center, crispFont);
+            bIntentTxt.richText = true;
+
+            var bossHudUI = modalsHostGo.AddComponent<BossHudUI>();
+            Wire(bossHudUI, "rootPanel", bossHudRoot);
+            Wire(bossHudUI, "bossNameText", bNameTxt);
+            Wire(bossHudUI, "phaseAndProgressText", bPhaseTxt);
+            Wire(bossHudUI, "hpFillImage", bFillImg);
+            Wire(bossHudUI, "hpLabelText", bHpTxt);
+            Wire(bossHudUI, "intentText", bIntentTxt);
+            bossHudRoot.SetActive(false);
+
+            // ---- INTER-CHAPTER CAMP INTERLUDE OVERLAY ----
+            var campRoot = CreateSolidPanel(modalsHostGo.transform, "CampInterludeRoot", new Color(0.03f, 0.025f, 0.03f, 0.90f));
+            Stretch(campRoot.GetComponent<RectTransform>());
+            var campCard = CreateSlicedPanel(campRoot.transform, "CampCard", grimoireSprites.parchmentPanel, ObsidianTheme.ParchmentTint);
+            var ccRect = campCard.GetComponent<RectTransform>();
+            ccRect.anchorMin = new Vector2(0.5f, 0.5f);
+            ccRect.anchorMax = new Vector2(0.5f, 0.5f);
+            ccRect.sizeDelta = new Vector2(920f, 560f);
+            var ccVlg = campCard.AddComponent<VerticalLayoutGroup>();
+            ccVlg.padding = new RectOffset(38, 38, 30, 28);
+            ccVlg.spacing = 10f;
+            ccVlg.childControlHeight = true;
+            ccVlg.childControlWidth = true;
+            ccVlg.childForceExpandHeight = false;
+
+            var cHdr = CreateTmp(campCard.transform, "KAMP MOLASI", 19, ObsidianTheme.HeadingAccent, FontStyles.Bold, TextAlignmentOptions.Center, crispFont);
+            cHdr.richText = true;
+            var cRoute = CreateTmp(campCard.transform, "", 12.5f, ObsidianTheme.TextPrimary, FontStyles.Normal, TextAlignmentOptions.Center, crispFont);
+            cRoute.richText = true;
+            cRoute.textWrappingMode = TextWrappingModes.Normal;
+            var cBadges = CreateTmp(campCard.transform, "", 12, ObsidianTheme.TextMuted, FontStyles.Normal, TextAlignmentOptions.Center, crispFont);
+            cBadges.richText = true;
+            cBadges.textWrappingMode = TextWrappingModes.Normal;
+            var cBanter = CreateTmp(campCard.transform, "", 13.5f, ObsidianTheme.TextPrimary, FontStyles.Normal, TextAlignmentOptions.TopLeft, crispFont);
+            cBanter.richText = true;
+            cBanter.textWrappingMode = TextWrappingModes.Normal;
+            cBanter.gameObject.AddComponent<LayoutElement>().minHeight = 132f;
+            var cCount = CreateTmp(campCard.transform, "Kalan Kamp Aksiyonu: 2 / 2", 13, ObsidianTheme.HeadingAccent, FontStyles.Bold, TextAlignmentOptions.Center, crispFont);
+            cCount.richText = true;
+
+            var cActRow = CreateHBox(campCard.transform, "CampActionsRow", 44f, 10f);
+            cActRow.GetComponent<HorizontalLayoutGroup>().childAlignment = TextAnchor.MiddleCenter;
+            var (cHealBtn, _) = CreateBannerButton(cActRow.transform, "Yaraları Sar (+6)", grimoireSprites.buttonBanner, 195f, 44f, crispFont);
+            var (cRepairBtn, _) = CreateBannerButton(cActRow.transform, "Onar & Kilit Aç", grimoireSprites.buttonBanner, 195f, 44f, crispFont);
+            var (cCluesBtn, _) = CreateBannerButton(cActRow.transform, "İpuçları (+2)", grimoireSprites.buttonBanner, 195f, 44f, crispFont);
+            var (cWatchBtn, _) = CreateBannerButton(cActRow.transform, "Nöbet (+1 Odak)", grimoireSprites.buttonBanner, 195f, 44f, crispFont);
+
+            var cGoRow = CreateHBox(campCard.transform, "CampProceedRow", 46f, 0f);
+            cGoRow.GetComponent<HorizontalLayoutGroup>().childAlignment = TextAnchor.MiddleCenter;
+            var (cProceedBtn, _) = CreateBannerButton(cGoRow.transform, "Yola Çık (Sonraki Bölüm)", grimoireSprites.buttonBanner, 280f, 46f, crispFont);
+
+            var campUI = modalsHostGo.AddComponent<CampInterludeUI>();
+            Wire(campUI, "rootPanel", campRoot);
+            Wire(campUI, "headerText", cHdr);
+            Wire(campUI, "routeMapText", cRoute);
+            Wire(campUI, "badgesText", cBadges);
+            Wire(campUI, "banterText", cBanter);
+            Wire(campUI, "actionCounterText", cCount);
+            Wire(campUI, "healActionBtn", cHealBtn);
+            Wire(campUI, "repairActionBtn", cRepairBtn);
+            Wire(campUI, "cluesActionBtn", cCluesBtn);
+            Wire(campUI, "watchActionBtn", cWatchBtn);
+            Wire(campUI, "proceedButton", cProceedBtn);
+            campRoot.SetActive(false);
+
+            // ---- FULL 5-CHAPTER CAMPAIGN CHRONICLE ----
+            var chronRoot = CreateSolidPanel(modalsHostGo.transform, "CampaignChronicleRoot", new Color(0.03f, 0.025f, 0.03f, 0.94f));
+            Stretch(chronRoot.GetComponent<RectTransform>());
+            var chronCard = CreateSlicedPanel(chronRoot.transform, "ChronicleCard", grimoireSprites.parchmentPanel, ObsidianTheme.ParchmentTint);
+            var chronRect = chronCard.GetComponent<RectTransform>();
+            chronRect.anchorMin = new Vector2(0.5f, 0.5f);
+            chronRect.anchorMax = new Vector2(0.5f, 0.5f);
+            chronRect.sizeDelta = new Vector2(860f, 580f);
+            var chronVlg = chronCard.AddComponent<VerticalLayoutGroup>();
+            chronVlg.padding = new RectOffset(44, 44, 34, 30);
+            chronVlg.spacing = 10f;
+            chronVlg.childControlHeight = true;
+            chronVlg.childControlWidth = true;
+            chronVlg.childForceExpandHeight = false;
+
+            var chTitle = CreateTmp(chronCard.transform, "SEFER KRONİĞİ", 21, ObsidianTheme.HeadingAccent, FontStyles.Bold, TextAlignmentOptions.Center, crispFont);
+            var chDyn = CreateTmp(chronCard.transform, "", 15, ObsidianTheme.StatusFull, FontStyles.Bold, TextAlignmentOptions.Center, crispFont);
+            var chEpi = CreateTmp(chronCard.transform, "", 14.5f, ObsidianTheme.TextPrimary, FontStyles.Normal, TextAlignmentOptions.TopLeft, crispFont);
+            chEpi.richText = true;
+            chEpi.textWrappingMode = TextWrappingModes.Normal;
+            var chDet = CreateTmp(chronCard.transform, "", 13, ObsidianTheme.TextMuted, FontStyles.Normal, TextAlignmentOptions.TopLeft, crispFont);
+            chDet.richText = true;
+            chDet.textWrappingMode = TextWrappingModes.Normal;
+            chDet.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1f;
+            var chBtnRow = CreateHBox(chronCard.transform, "ChronicleBtnRow", 46f, 0f);
+            chBtnRow.GetComponent<HorizontalLayoutGroup>().childAlignment = TextAnchor.MiddleCenter;
+            var (chRestartBtn, _) = CreateBannerButton(chBtnRow.transform, "Yeni Sefer Başlat", grimoireSprites.buttonBanner, 250f, 46f, crispFont);
+
+            var chronicleUI = modalsHostGo.AddComponent<CampaignChronicleUI>();
+            Wire(chronicleUI, "rootPanel", chronRoot);
+            Wire(chronicleUI, "endingTitleText", chTitle);
+            Wire(chronicleUI, "dynamicTitleText", chDyn);
+            Wire(chronicleUI, "epilogueText", chEpi);
+            Wire(chronicleUI, "chronicleDetailsText", chDet);
+            Wire(chronicleUI, "restartCampaignButton", chRestartBtn);
+            chronRoot.SetActive(false);
+
             // ---- FULL-SCREEN ATTACK VFX & FLOATING CALLOUT LAYERS ----
             var vfxLayerGo = new GameObject("AttackVfxOverlayLayer");
             vfxLayerGo.transform.SetParent(canvasGo.transform, false);
@@ -604,6 +754,9 @@ namespace Zindan.Editor
             Wire(regionCtrl, "undercityBg", undercityBgSprite);
             Wire(regionCtrl, "undercityMid", undercityMidSprite);
             Wire(regionCtrl, "undercityFg", undercityFgSprite);
+            Wire(regionCtrl, "dungeonBg", dungeonBgSprite);
+            Wire(regionCtrl, "dungeonMid", dungeonMidSprite);
+            Wire(regionCtrl, "dungeonFg", dungeonFgSprite);
             Wire(regionCtrl, "globalLight", globalLight);
             Wire(regionCtrl, "primaryAccentLight", fireplaceLight);
             Wire(regionCtrl, "primaryAccentFlicker", fpFlicker);
@@ -620,9 +773,11 @@ namespace Zindan.Editor
 
             // ---- SESSION CONTROLLER ----
             var scenarioAsset = AssetDatabase.LoadAssetAtPath<TextAsset>(ScenarioJsonAssetPath);
+            var chapter5Asset = AssetDatabase.LoadAssetAtPath<TextAsset>(Chapter5JsonAssetPath);
             var ctrlGo = new GameObject("GoldenSliceController");
             var ctrl = ctrlGo.AddComponent<GoldenSliceController>();
             Wire(ctrl, "scenarioJsonAsset", scenarioAsset);
+            Wire(ctrl, "chapter5JsonAsset", chapter5Asset);
             Wire(ctrl, "npcPresenter", npcPresenter);
             Wire(ctrl, "regionController", regionCtrl);
             Wire(ctrl, "juiceController", juiceCtrl);
@@ -632,6 +787,7 @@ namespace Zindan.Editor
             Wire(ctrl, "floatingCalloutUI", floatingCalloutUI);
             Wire(ctrl, "clockRadialFill", clkFill);
             Wire(ctrl, "clockValueText", clkText);
+            Wire(ctrl, "worldClockText", wcText);
             Wire(ctrl, "modeToggleButton", modeBtn);
             Wire(ctrl, "modeToggleLabel", modeLbl);
             Wire(ctrl, "fastRollToggleButton", fastBtn);
@@ -647,6 +803,9 @@ namespace Zindan.Editor
             Wire(ctrl, "partyStripUI", partyStripUI);
             Wire(ctrl, "assistWindowUI", assistWindowUI);
             Wire(ctrl, "summaryUI", summaryUI);
+            Wire(ctrl, "bossHudUI", bossHudUI);
+            Wire(ctrl, "campInterludeUI", campUI);
+            Wire(ctrl, "campaignChronicleUI", chronicleUI);
 
             string scenePath = ScenesDir + "/GoldenSlice_KulGecesi.unity";
             EditorSceneManager.MarkSceneDirty(scene);

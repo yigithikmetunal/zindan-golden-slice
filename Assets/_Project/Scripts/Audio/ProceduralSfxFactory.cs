@@ -454,6 +454,62 @@ namespace Zindan.Audio
             return BuildClip("Proc_EnemyCounter", data);
         }
 
+        public static AudioClip CreateDungeonAmbienceClip(float durationSeconds = 4.5f)
+        {
+            int count = (int)(SampleRate * durationSeconds);
+            float[] data = new float[count];
+            var rng = new System.Random(151);
+            float brown = 0f;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+                brown = (brown + 0.02f * white) / 1.02f;
+
+                float lavaRumble = Mathf.Sin(2f * Mathf.PI * 38f * t) * 0.16f
+                                   + Mathf.Sin(2f * Mathf.PI * 57f * t) * 0.08f
+                                   + brown * 2.2f;
+                float breath = 0.55f + 0.45f * Mathf.Sin(2f * Mathf.PI * 0.22f * t);
+                float emberPop = rng.NextDouble() > 0.997 ? (float)(rng.NextDouble() * 0.30) : 0f;
+                float env = LoopEnvelope(i, count, 1800);
+                data[i] = Mathf.Clamp((lavaRumble * breath * 0.38f + emberPop * 0.22f) * env, -0.9f, 0.9f);
+            }
+
+            return BuildClip("Proc_DungeonAmbience", data);
+        }
+
+        public static AudioClip CreateBossRoarClip()
+        {
+            float duration = 1.25f;
+            int count = (int)(SampleRate * duration);
+            float[] data = new float[count];
+            var rng = new System.Random(977);
+            float lp = 0f;
+            float phase = 0f;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float env = Mathf.Min(1f, t * 18f) * Mathf.Exp(-t * 1.9f);
+                float freq = Mathf.Lerp(118f, 46f, Mathf.Clamp01(t * 0.9f));
+                phase += 2f * Mathf.PI * freq / SampleRate;
+
+                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+                lp += 0.14f * (white - lp);
+
+                float growl = Mathf.Sin(phase) * 0.55f
+                              + Mathf.Sin(phase * 1.52f) * 0.32f
+                              + lp * 0.95f;
+                float bellHit = t < 0.32f
+                    ? Mathf.Sin(2f * Mathf.PI * 140f * t) * Mathf.Exp(-t * 9f) * 0.35f
+                    : 0f;
+                data[i] = Mathf.Clamp((growl * env + bellHit) * 0.85f, -0.95f, 0.95f);
+            }
+
+            return BuildClip("Proc_BossRoar", data);
+        }
+
         private static float PulseSine(float t, float start, float length, float freq)
         {
             float dt = t - start;

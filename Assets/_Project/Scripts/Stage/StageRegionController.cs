@@ -39,6 +39,11 @@ namespace Zindan.Stage
         [SerializeField] private Sprite undercityMid;
         [SerializeField] private Sprite undercityFg;
 
+        [Header("Crimson Dungeon Sprites (Chapter 5)")]
+        [SerializeField] private Sprite dungeonBg;
+        [SerializeField] private Sprite dungeonMid;
+        [SerializeField] private Sprite dungeonFg;
+
         [Header("2D URP Lights & Flickers")]
         [SerializeField] private Light2D globalLight;
         [SerializeField] private Light2D primaryAccentLight;
@@ -59,7 +64,22 @@ namespace Zindan.Stage
         [SerializeField] private float parallaxBleedFactor = 1.10f;
 
         private string _activeRegionId = "tavern";
+        private int _worldClockStage;
         private Coroutine _transitionRoutine;
+
+        public void ApplyWorldClockAtmosphere(int stage)
+        {
+            _worldClockStage = stage;
+            if (globalLight != null && stage >= 6)
+            {
+                globalLight.color = Color.Lerp(globalLight.color, Hex("#3A1014"), stage >= 8 ? 0.65f : 0.35f);
+            }
+            if (primaryParticles != null && stage >= 6)
+            {
+                var em = primaryParticles.emission;
+                em.rateOverTime = stage >= 8 ? 42f : 28f;
+            }
+        }
 
         private void Awake()
         {
@@ -126,17 +146,46 @@ namespace Zindan.Stage
 
         private void ApplyRegionVisuals(string regionId)
         {
+            bool isDungeon = regionId == "dungeon";
             bool isUndercity = regionId == "undercity";
             bool isMines = regionId == "mines";
             bool isForest = regionId == "forest";
             float targetH = cameraOrthoSize * 2f * parallaxBleedFactor;
             float targetW = targetH * referenceAspect;
 
-            SwapLayer(bgRenderer, isUndercity ? undercityBg : isMines ? minesBg : isForest ? forestBg : tavernBg, targetW, targetH);
-            SwapLayer(midRenderer, isUndercity ? undercityMid : isMines ? minesMid : isForest ? forestMid : tavernMid, targetW, targetH);
-            SwapLayer(fgRenderer, isUndercity ? undercityFg : isMines ? minesFg : isForest ? forestFg : tavernFg, targetW, targetH);
+            SwapLayer(bgRenderer, isDungeon ? dungeonBg : isUndercity ? undercityBg : isMines ? minesBg : isForest ? forestBg : tavernBg, targetW, targetH);
+            SwapLayer(midRenderer, isDungeon ? dungeonMid : isUndercity ? undercityMid : isMines ? minesMid : isForest ? forestMid : tavernMid, targetW, targetH);
+            SwapLayer(fgRenderer, isDungeon ? dungeonFg : isUndercity ? undercityFg : isMines ? minesFg : isForest ? forestFg : tavernFg, targetW, targetH);
 
-            if (isUndercity)
+            if (isDungeon)
+            {
+                if (globalLight != null)
+                {
+                    globalLight.color = Hex("#2B0D11");
+                    globalLight.intensity = 0.38f;
+                }
+                if (primaryAccentLight != null)
+                {
+                    primaryAccentLight.transform.localPosition = new Vector3(0.5f, -3.2f, 0f);
+                    primaryAccentLight.pointLightOuterRadius = 15.5f;
+                    primaryAccentLight.pointLightInnerRadius = 3.0f;
+                }
+                primaryAccentFlicker?.Configure(Hex("#FF4A1A"), Hex("#A8171C"), 1.65f, 0.16f, 2.4f);
+
+                if (secondaryAccentLight != null)
+                {
+                    secondaryAccentLight.transform.localPosition = new Vector3(-5.8f, 2.0f, 0f);
+                    secondaryAccentLight.pointLightOuterRadius = 12.0f;
+                }
+                secondaryAccentFlicker?.Configure(Hex("#D96B27"), Hex("#6E1419"), 0.90f, 0.12f, 1.5f);
+
+                if (npcFocusLight != null)
+                    npcFocusLight.color = Hex("#FFBDA3");
+
+                RetintParticles(primaryParticles, Hex("#FF4E24"), 28f);
+                RetintParticles(dustParticles, new Color(0.95f, 0.62f, 0.52f, 0.30f), 22f);
+            }
+            else if (isUndercity)
             {
                 if (globalLight != null)
                 {
@@ -248,6 +297,8 @@ namespace Zindan.Stage
                 RetintParticles(primaryParticles, Hex("#FF9E3D"), 16f);
                 RetintParticles(dustParticles, new Color(0.95f, 0.92f, 0.88f, 0.24f), 14f);
             }
+
+            if (_worldClockStage >= 6) ApplyWorldClockAtmosphere(_worldClockStage);
         }
 
         private static void SwapLayer(SpriteRenderer sr, Sprite sp, float targetW, float targetH)

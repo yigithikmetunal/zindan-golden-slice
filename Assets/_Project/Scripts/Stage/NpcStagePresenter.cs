@@ -17,6 +17,7 @@ namespace Zindan.Stage
         [SerializeField] private Sprite vaelenSprite;
         [SerializeField] private Sprite brokkSprite;
         [SerializeField] private Sprite cassianSprite;
+        [SerializeField] private Sprite vaelgorSprite;
         [SerializeField] private Light2D npcFocusLight;
         [SerializeField] private Material unlitFlashTemplateMaterial;
         [SerializeField] private float focusLightActiveIntensity = 0.80f;
@@ -96,6 +97,15 @@ namespace Zindan.Stage
         {
             _queuedNpcId = null;
             if (portraitRenderer == null) return;
+
+            if (string.IsNullOrEmpty(npcId) || npcId == "none")
+            {
+                _activeNpcId = "none";
+                portraitRenderer.enabled = false;
+                _targetLightIntensity = 0f;
+                return;
+            }
+
             if (_activeNpcId == npcId && portraitRenderer.enabled) return;
 
             _activeNpcId = npcId;
@@ -107,7 +117,9 @@ namespace Zindan.Stage
                         ? brokkSprite
                         : npcId == "npc_cassian"
                             ? cassianSprite
-                            : sorenSprite;
+                            : npcId == "npc_vaelgor"
+                                ? vaelgorSprite
+                                : sorenSprite;
             portraitRenderer.sprite = next;
             portraitRenderer.enabled = next != null;
             _targetLightIntensity = next != null ? focusLightActiveIntensity : 0f;

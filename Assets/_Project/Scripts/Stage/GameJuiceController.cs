@@ -161,6 +161,28 @@ namespace Zindan.Stage
             TriggerHitstop(0.15f, 0.04f);
         }
 
+        /// <summary>Boss phase shift: roar SFX, dramatic camera zoom pulse, hitstop, shake & crimson surge.</summary>
+        public void PlayBossPhaseTransitionJuice()
+        {
+            audioManager?.PlayBossRoar();
+            TriggerCameraShake(0.45f, 0.28f);
+            PulseCrimsonVignette(0.48f, 0.90f);
+            TriggerHitstop(0.10f, 0.06f);
+            _targetOrthoSize = _defaultOrthoSize * 0.90f;
+            if (ashEmberParticles != null)
+            {
+                var emission = ashEmberParticles.emission;
+                emission.rateOverTime = _baseEmberRate + 36f;
+            }
+        }
+
+        public void SetWorldClockCrimsonTint(int stage)
+        {
+            if (crimsonVignetteOverlay == null || _vignetteRoutine != null) return;
+            float baseAlpha = stage >= 8 ? 0.34f : stage >= 6 ? 0.16f : 0f;
+            crimsonVignetteOverlay.color = new Color(0.68f, 0.10f, 0.12f, baseAlpha);
+        }
+
         public void TriggerCameraShake(float duration, float magnitude)
         {
             float clampedDuration = Mathf.Max(0.01f, duration);

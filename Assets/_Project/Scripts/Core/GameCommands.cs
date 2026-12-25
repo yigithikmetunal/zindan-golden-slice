@@ -175,6 +175,12 @@ namespace Zindan.Core
                 case nameof(FinalizePendingRollCommand): return obj.ToObject<FinalizePendingRollCommand>();
                 case nameof(TriggerEnemyCounterCommand): return obj.ToObject<TriggerEnemyCounterCommand>();
                 case nameof(ApplyDamageCommand): return obj.ToObject<ApplyDamageCommand>();
+                case nameof(SelectCampActionCommand): return obj.ToObject<SelectCampActionCommand>();
+                case nameof(AdvanceToNextChapterCommand): return obj.ToObject<AdvanceToNextChapterCommand>();
+                case nameof(StartBossEncounterCommand): return obj.ToObject<StartBossEncounterCommand>();
+                case nameof(ExecuteBossPlayerActionCommand): return obj.ToObject<ExecuteBossPlayerActionCommand>();
+                case nameof(ResolveBossTurnCommand): return obj.ToObject<ResolveBossTurnCommand>();
+                case nameof(TriggerEndingCommand): return obj.ToObject<TriggerEndingCommand>();
                 default:
                     throw new InvalidDataException($"Unknown commandType: {typeName}");
             }
