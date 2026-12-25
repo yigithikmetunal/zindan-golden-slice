@@ -1,11 +1,20 @@
-# ZİNDAN — Kül Gecesi: Altın Kadeh Hanı (Golden Slice)
+# ZİNDAN — Kül Gecesi (5 Bölümlük Sefer)
 
-**ZİNDAN** FRP oyununun Unity 2D (URP) için sıfırdan tasarlanmış, harici sanat veya ses dosyası beklemeden tek tıkla kurulup oynanabilen **15 dakikalık Altın Sahnesi (Vertical Slice)**.
+**ZİNDAN**, Unity 6 (2D URP) üzerinde geliştirilmiş; **Solo** ve 4 arkadaş aynı ekran (**Hotseat**) oynanabilen, dallanan **5 bölümlük** karanlık fantezi FRP oyunudur.
 
-- **Modlar:** Tek Kişilik (**Solo**) ve 4 Arkadaş Aynı Ekran (**Hotseat**).
-- **Mimari:** Gelecekteki Online Co-op güncellemesine hazır, tüm oyuncu hamlelerini JSON-serileştirilebilir `IGameCommand` nesneleri üzerinden yürüten saf C# çekirdek (`Zindan.Core`, `noEngineReferences: true`).
-- **4 Perdelik Gerilim:** Perde 1 (*İlk İpucu — Spotlight*), Perde 2 (*Yüzbaşı Alaric — 4 Kişilik Grup Oylaması & 2–2 Eşitlik İrade Çatışması*), Perde 3 (*Kırılma Anı — Büyü-Avcısı Zar Kilidi/Zehri & 4 Saniyelik Canlı Assist Penceresi*), Perde 4 (*3 Farklı Son & Mini Kronik*).
-- **2.5D Yaşayan Ortam & Game Juice:** 3 katmanlı parallax Altın Kadeh Hanı, 2D URP şömine/fırtına ışıkları, Soren & Alaric yüz yüze sunumu, kritik zoom-in, Assist altın ışık çizgisi, `0.15s` Kalıcı İz hitstop ve `AudioClip.Create` tabanlı prosedürel ses motoru.
+## Öne Çıkan Özellikler
+
+- **5 Bölümlük Dallanan Sefer:** *Altın Kadeh Hanı → Fısıldayan Orman → Demirçekiç Madenleri → Zümrüt Yeraltı Şehri → Kızıl Zindan*. Bölüm 1'de Soren'in kaderine verilen karar (*Kirli Pazarlık* vs kurtarma), Bölüm 2'nin başlangıcını ve Bölüm 5'teki son yüzleşmeyi doğrudan değiştirir.
+- **Küresel Dünya Saati (`Ejderha'nın Uyanışı [0/8]`):** Bölgesel Tehdit Saati taşmaları ve kritik kararlarla ilerleyen kıyamet saati; `2/8` Kül Yağmuru, `4/8` ek kilit/zehir baskısı, `6/8` kızıl gökyüzü ve kapalı güvenli kaçış seçenekleri, `8/8` zorunlu **Kül Çağı** finali.
+- **Bölümler Arası Kamp Molası:** Her bölüm arasında 5 duraklı rota haritası, toplanan kanıt/müttefik rozetleri, önceki bölüm sonucuna duyarlı 4 karakter sohbeti (banter) ve maksimum 2 kamp aksiyonu hakkı (*Yaraları Sar*, *Onar & Kilit Aç*, *İpuçlarını Birleştir*, *Nöbet ve Hazırlık*).
+- **Çok Turlu Boss Karşılaşmaları:**
+  - **Hain Sör Cassian** (Bölüm 4, 2–3 turluk köprü düellosu — açılış taktiği ve *Ejderha Çeliği* etkileşimiyle).
+  - **Külkanat Vaelgor** (Bölüm 5, 3 fazlı büyük final — *Sıradaki Niyet* telegraphing, `≥2` ihanet kanıtıyla açılan *Sessiz Mühür* ve *Kırık Tacın Hesabı* alternatif finalleri, Faz 3 Kael fedakârlık hamlesi).
+- **Klasik d20 + Öngörü Havuzu + 4 Kahraman İz Sinerjileri:**
+  - 3 turda bir yenilenen `2×d6` Öngörü Zarları, **Kilitli / Zehirli** karşı hamleler, kritik zarlarda **4 saniyelik canlı Assist penceresi**.
+  - **Kael** (*Derin Yanık*), **Mira** (*Rün Yankısı*), **Doran** (*Paranoya*) ve **Vex** (*Asit İzi*) imza Kalıcı İz sinerjileri.
+- **Online-Hazır Saf C# Çekirdek:** Tüm oyun mantığı `Zindan.Core` (`noEngineReferences: true`) altında `IGameCommand` ve `CommandProcessor` ile JSON-serileştirilebilir şekilde çalışır.
+- **2.5D Yaşayan Sahne ve Prosedürel Ses:** 3 katmanlı parallax ortamlar, 2D URP dinamik ışıklar, bölge geçişleri, saldırı hissi paketleri ve `AudioClip.Create` tabanlı prosedürel ortam/savaş sesleri.
 
 ## Klasör Yapısı
 
@@ -13,52 +22,56 @@
 zindan-golden-slice/
 ├── Assets/
 │   ├── _Project/
+│   │   ├── Art/
+│   │   │   ├── Environments/            # Tavern, Forest, Mines, Undercity, Dungeon 2.5D katmanları
+│   │   │   ├── Portraits/               # Soren, Alaric, Vaelen, Brokk, Cassian, Vaelgor portreleri
+│   │   │   └── UI/                      # Parşömen, balmumu mühür, kemik zar ve HUD dokuları
 │   │   ├── Data/
-│   │   │   └── story_golden_slice.json
+│   │   │   ├── story_golden_slice.json          # Bölüm 1–4 temel senaryo verisi
+│   │   │   └── story_chapter5_kizil_zindan.json # Soren'siz dal, Bölüm 5 ve 4 büyük final
 │   │   ├── Editor/
-│   │   │   ├── Zindan.Editor.asmdef
-│   │   │   └── GoldenSliceSceneBuilder.cs       # Tools/Zindan/Build Golden Slice Scene
+│   │   │   ├── GoldenSliceSceneBuilder.cs       # Tools/Zindan/Build Golden Slice Scene
+│   │   │   ├── GoldenSliceStandaloneBuilder.cs  # Tools/Zindan/Build Windows EXE Package
+│   │   │   ├── ForestArtGenerator.cs
+│   │   │   ├── MinesArtGenerator.cs
+│   │   │   ├── UndercityArtGenerator.cs
+│   │   │   └── CrimsonDungeonArtGenerator.cs
+│   │   ├── Scenes/
+│   │   │   └── GoldenSlice_KulGecesi.unity
 │   │   └── Scripts/
-│   │       ├── Core/                            # Saf C# + Newtonsoft.Json (noEngineReferences: true)
-│   │       │   ├── Zindan.Core.asmdef
-│   │       │   ├── IRandomProvider.cs
-│   │       │   ├── PartyModels.cs
+│   │       ├── Core/                    # Saf C# + Newtonsoft.Json (noEngineReferences: true)
+│   │       │   ├── CampaignConsequenceEngine.cs
+│   │       │   ├── CampInterludeSystem.cs
+│   │       │   ├── CommandProcessor.cs
 │   │       │   ├── D20Engine.cs
 │   │       │   ├── ForesightPool.cs
 │   │       │   ├── ClockManager.cs
 │   │       │   ├── ScarManager.cs
 │   │       │   ├── PartyVotingSystem.cs
+│   │       │   ├── PartyModels.cs
 │   │       │   ├── GameCommands.cs
-│   │       │   └── CommandProcessor.cs
-│   │       ├── Stage/                           # 2.5D Parallax, 2D URP Işık, NPC & Game Juice
-│   │       │   ├── Zindan.Stage.asmdef
-│   │       │   ├── ParallaxStageController.cs
-│   │       │   ├── FlickerLight2D.cs
-│   │       │   ├── NpcStagePresenter.cs
-│   │       │   └── GameJuiceController.cs
-│   │       ├── Audio/                           # AudioMixer + Prosedürel Ses Fabrikası
-│   │       │   ├── Zindan.Audio.asmdef
-│   │       │   ├── ProceduralSfxFactory.cs
-│   │       │   └── GoldenSliceAudioManager.cs
-│   │       └── UI/                              # Obsidyen & Kızıl Komuta Masası
-│   │           ├── Zindan.UI.asmdef
-│   │           ├── ObsidianTheme.cs
-│   │           ├── PartyStripUI.cs
-│   │           ├── AssistWindowUI.cs
-│   │           ├── GoldenSliceSummaryUI.cs
-│   │           └── GoldenSliceController.cs
+│   │       │   ├── Combat/
+│   │       │   │   ├── BossEncounterEngine.cs
+│   │       │   │   └── DifficultyScaler.cs
+│   │       │   └── Commands/
+│   │       │       └── CampaignCommands.cs
+│   │       ├── Stage/                   # 2.5D Parallax, 2D URP Işık, NPC ve Game Juice
+│   │       ├── Audio/                   # AudioMixer + Prosedürel Ses Fabrikası
+│   │       └── UI/                      # Grimoire Arayüz, Boss HUD, Kamp Molası, Sefer Kroniği
 │   └── Tests/
 │       └── EditMode/
-│           ├── Zindan.Tests.asmdef
-│           └── GoldenSliceTests.cs              # 24 deterministik NUnit EditMode testi
+│           ├── GoldenSliceTests.cs      # 42 deterministik temel mekanik ve B1–B4 testi
+│           └── CampaignUpgradeTests.cs  # 31 deterministik B5, Kamp ve Boss testi
 ├── Packages/
 │   └── manifest.json
+├── ProjectSettings/
 ├── .gitignore
 └── README.md
 ```
 
-## Çalıştırma (3 Adım)
+## Çalıştırma ve Paketleme
 
-1. Unity 6 / Unity 2D (URP) ile projeyi açın (veya `Assets/_Project/` + `Assets/Tests/` klasörlerini mevcut 2D URP projenize aktarın).
-2. Üst menüden **`Tools → Zindan → Build Golden Slice Scene`** komutuna tıklayın (`Assets/_Project/Scenes/GoldenSlice_KulGecesi.unity` otomatik oluşturulur).
-3. **Play** tuşuna basın: sol üstten **Solo / Hotseat** ve **Hızlı Zar** modlarını değiştirebilir, `Window → General → Test Runner → EditMode → Run All` ile 24/24 NUnit testini doğrulayabilirsiniz.
+1. Projeyi **Unity 6 (`6000.6.4f1`, 2D URP)** ile açın.
+2. Üst menüden **`Tools → Zindan → Build Golden Slice Scene`** komutunu çalıştırıp (`GoldenSlice_KulGecesi.unity` güncellenir) **Play** tuşuna basın.
+3. Testleri çalıştırmak için: `Window → General → Test Runner → EditMode → Run All` (**73 / 73 PASS**).
+4. Unity yüklü olmayan bilgisayarlarda paylaşılabilir Windows sürümü üretmek için: **`Tools → Zindan → Build Windows EXE Package`**.
