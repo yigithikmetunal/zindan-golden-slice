@@ -32,3 +32,5 @@ MonoBehaviour:
   crestMage: {fileID: 21300000, guid: 500ea6b2036d64b4bbf31cf3aafe50c3, type: 3}
   crestScout: {fileID: 21300000, guid: 445118884723e34428097328417944bb, type: 3}
   crestAlchemist: {fileID: 21300000, guid: 0a20825b2d91f6845ae43cd38df9b486, type: 3}
+  crestBard: {fileID: 21300000, guid: 8517d2109eb8a22478b8abef2d836161, type: 3}
+  crestRogue: {fileID: 21300000, guid: b18c847b606249a469be4c07820332cc, type: 3}

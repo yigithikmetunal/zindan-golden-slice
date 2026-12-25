@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/_Project/Scenes/PartySetup.unity
+    guid: 5020a9631c11d574b99766e5c938d078
+  - enabled: 1
     path: Assets/_Project/Scenes/GoldenSlice_KulGecesi.unity
     guid: a4323a7e50a5e57439c3f0860d7ec636
   m_configObjects: {}
