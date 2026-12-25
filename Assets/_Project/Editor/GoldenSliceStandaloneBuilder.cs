@@ -64,15 +64,21 @@ namespace Zindan.Editor
             PlayerSettings.allowFullscreenSwitch = true;
 
             GoldenSliceSceneBuilder.BuildGoldenSliceScene();
+            if (File.Exists(PartySetupSceneBuilder.PartySetupScenePath))
+                PartySetupSceneBuilder.EnsureBuildSettingsOrder();
 
             if (!Directory.Exists(OutputDir))
             {
                 Directory.CreateDirectory(OutputDir);
             }
 
+            string[] buildScenes = File.Exists(PartySetupSceneBuilder.PartySetupScenePath)
+                ? new[] { PartySetupSceneBuilder.PartySetupScenePath, ScenePath }
+                : new[] { ScenePath };
+
             var options = new BuildPlayerOptions
             {
-                scenes = new[] { ScenePath },
+                scenes = buildScenes,
                 locationPathName = OutputExePath,
                 target = BuildTarget.StandaloneWindows64,
                 options = BuildOptions.None

@@ -181,6 +181,10 @@ namespace Zindan.Core
                 case nameof(ExecuteBossPlayerActionCommand): return obj.ToObject<ExecuteBossPlayerActionCommand>();
                 case nameof(ResolveBossTurnCommand): return obj.ToObject<ResolveBossTurnCommand>();
                 case nameof(TriggerEndingCommand): return obj.ToObject<TriggerEndingCommand>();
+                case nameof(CreateCustomPartyCommand): return obj.ToObject<CreateCustomPartyCommand>();
+                case nameof(BardSootheClockCommand): return obj.ToObject<BardSootheClockCommand>();
+                case nameof(RogueFlipDieCommand): return obj.ToObject<RogueFlipDieCommand>();
+                case nameof(RogueSplitDieCommand): return obj.ToObject<RogueSplitDieCommand>();
                 default:
                     throw new InvalidDataException($"Unknown commandType: {typeName}");
             }

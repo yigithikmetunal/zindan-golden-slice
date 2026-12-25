@@ -34,6 +34,9 @@ namespace Zindan.UI
         public event Action<string> OnKaelBoostRequested;
         public event Action OnMiraMergeRequested;
         public event Action<string> OnVexReviveRequested;
+        public event Action<string, string> OnBardSootheRequested;
+        public event Action<string, string> OnRogueFlipRequested;
+        public event Action<string, string> OnRogueSplitRequested;
 
         private void OnDisable()
         {
@@ -83,13 +86,21 @@ namespace Zindan.UI
                 Destroy(cardsRoot.GetChild(i).gameObject);
             _cardRects.Clear();
 
-            var vex = state.GetCharacter("vex");
+            var vex = state.Characters.Find(h => h.Role == HeroRole.Alchemist);
             bool vexStanding = vex != null && !vex.IsDowned && !vex.IsPermanentlyOut;
 
+            // Dynamic dock width for 1..5 heroes (no overflow at 5, centered feel at 1)
+            if (cardsRoot is RectTransform dockRect)
+            {
+                int count = Mathf.Clamp(state.Characters.Count, 1, 5);
+                dockRect.sizeDelta = new Vector2(count == 1 ? 310f : count == 2 ? 560f : count == 3 ? 780f : count == 4 ? 980f : 1180f, dockRect.sizeDelta.y);
+            }
+
+            bool hasActiveThreat = state.ThreatClock != null && state.ThreatClock.CurrentSegments > 0;
             foreach (var c in state.Characters)
             {
                 bool isActive = c.Id == selectedActorId;
-                CreateHeroCard(c, isActive, selectedSelfDieId, vexStanding);
+                CreateHeroCard(c, isActive, selectedSelfDieId, vexStanding, hasActiveThreat);
             }
         }
 
@@ -180,7 +191,7 @@ namespace Zindan.UI
             _lungeHasCapturedBase = false;
         }
 
-        private void CreateHeroCard(CharacterState c, bool isActive, string selectedDieId, bool vexStanding)
+        private void CreateHeroCard(CharacterState c, bool isActive, string selectedDieId, bool vexStanding, bool hasActiveThreat)
         {
             var cardGo = new GameObject("HeroCard_" + c.Id);
             cardGo.transform.SetParent(cardsRoot, false);
@@ -260,9 +271,12 @@ namespace Zindan.UI
                 : c.FocusBonus > 0 ? $" [+{c.FocusBonus}]"
                 : string.Empty;
 
+            string subTitle = !string.IsNullOrEmpty(c.PlayerLabel) && c.PlayerLabel != "Solo"
+                ? $"{c.Title} • {c.PlayerLabel}"
+                : c.Title;
             var nameTxt = CreateTmp(
                 topRow.transform,
-                $"{c.Name.ToUpperInvariant()}{statusTag}\n<size=10><color=#3B2B1E>{c.Title}</color></size>",
+                $"{c.Name.ToUpperInvariant()}{statusTag}\n<size=10><color=#3B2B1E>{subTitle}</color></size>",
                 12.5f,
                 isActive ? ObsidianTheme.HeadingAccent : ObsidianTheme.TextPrimary,
                 FontStyles.Bold);
@@ -359,6 +373,30 @@ namespace Zindan.UI
                     if (usableCount >= 2)
                     {
                         CreateCompactPill(diceRow.transform, "Birleş", ObsidianTheme.StatusLocked, 54f, () => OnMiraMergeRequested?.Invoke());
+                    }
+                }
+                else if (c.Role == HeroRole.Bard && hasActiveThreat)
+                {
+                    var usable = c.ForesightDice.Find(d => !d.Used && d.Status != ForesightDieStatus.Locked);
+                    if (usable != null)
+                    {
+                        string bid = c.Id;
+                        string uid = usable.Id;
+                        CreateCompactPill(diceRow.transform, "Yatıştır", ObsidianTheme.AccentGold, 56f, () => OnBardSootheRequested?.Invoke(bid, uid));
+                    }
+                }
+                else if (c.Role == HeroRole.Rogue)
+                {
+                    var usable = c.ForesightDice.Find(d => !d.Used && d.Status != ForesightDieStatus.Locked);
+                    if (usable != null)
+                    {
+                        string rid = c.Id;
+                        string uid = usable.Id;
+                        CreateCompactPill(diceRow.transform, "Çevir", ObsidianTheme.StatusLocked, 46f, () => OnRogueFlipRequested?.Invoke(rid, uid));
+                        if (usable.Value >= 2 && c.ForesightDice.FindAll(d => !d.Used).Count < ForesightPool.MaxRogueDiceCount)
+                        {
+                            CreateCompactPill(diceRow.transform, "Böl", ObsidianTheme.AccentGold, 36f, () => OnRogueSplitRequested?.Invoke(rid, uid));
+                        }
                     }
                 }
             }

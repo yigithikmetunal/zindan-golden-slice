@@ -54,7 +54,9 @@ namespace Zindan.Core
             new ScarDefinition("scar_cracked_rib", "Çatlak Kaburga", "+1 Savunma iradesi", "Agresif duruşta +1 alınan hasar"),
             new ScarDefinition("scar_paranoia", "Paranoya", "Pusu ve yalanları +1 kolay sezme • İhanette +3 sinerji", "Sosyal zarlarda -1 güven"),
             new ScarDefinition("scar_rune_echo", "Rün Yankısı", "Obelisk ve mühür rünlerinde +3 sinerji", "-2 Maksimum Can"),
-            new ScarDefinition("scar_acid_mark", "Asit İzi", "Zehir temizleme bedelsiz ve +2 HP yeniler", "Ateş hasarına +1 hassasiyet")
+            new ScarDefinition("scar_acid_mark", "Asit İzi", "Zehir temizleme bedelsiz ve +2 HP yeniler", "Ateş hasarına +1 hassasiyet"),
+            new ScarDefinition("scar_hoarse_echo", "Kısık Yankı", "İkna ve şehir ayaklanmasında +3 sinerji", "Gizli sızma kontrollerinde -1"),
+            new ScarDefinition("scar_shadow_wound", "Gölge Yara", "Tuzak, kilit ve pusu bozmada +3 sinerji", "Doğrudan ön saf darbesinde +1 hasar")
         };
 
         public static string GetSignatureScarId(HeroRole role)
@@ -65,6 +67,8 @@ namespace Zindan.Core
                 case HeroRole.Mage: return "scar_rune_echo";
                 case HeroRole.Scout: return "scar_paranoia";
                 case HeroRole.Alchemist: return "scar_acid_mark";
+                case HeroRole.Bard: return "scar_hoarse_echo";
+                case HeroRole.Rogue: return "scar_shadow_wound";
                 default: return "scar_deep_burn";
             }
         }

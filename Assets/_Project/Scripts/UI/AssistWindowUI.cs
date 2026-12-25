@@ -210,9 +210,15 @@ namespace Zindan.UI
 
             if (roll.CurrentTier == D20OutcomeTier.Full) return;
 
+            bool isSolo = state.Characters.Count == 1;
+            if (countdownLabel != null && isSolo)
+            {
+                countdownLabel.text = $"SON ŞANS ÖNGÖRÜSÜ — {_timeRemaining:0.0} sn! Kendi Öngörü Zarını yak!";
+            }
+
             foreach (var ally in state.Characters)
             {
-                if (ally.Id == roll.ActorId || ally.IsDowned || ally.IsPermanentlyOut) continue;
+                if ((!isSolo && ally.Id == roll.ActorId) || ally.IsDowned || ally.IsPermanentlyOut) continue;
                 foreach (var die in ally.ForesightDice)
                 {
                     if (die.Used || die.Status == ForesightDieStatus.Locked) continue;

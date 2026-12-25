@@ -47,6 +47,8 @@ namespace Zindan.Editor
             Sprite crestMage = GenerateClassCrest(OutDir + "/grimoire_crest_mage.png", 128, 1);
             Sprite crestScout = GenerateClassCrest(OutDir + "/grimoire_crest_scout.png", 128, 2);
             Sprite crestAlchemist = GenerateClassCrest(OutDir + "/grimoire_crest_alchemist.png", 128, 3);
+            Sprite crestBard = GenerateClassCrest(OutDir + "/grimoire_crest_bard.png", 128, 4);
+            Sprite crestRogue = GenerateClassCrest(OutDir + "/grimoire_crest_rogue.png", 128, 5);
 
             var registry = AssetDatabase.LoadAssetAtPath<GrimoireUiSprites>(RegistryAssetPath);
             if (registry == null)
@@ -69,6 +71,8 @@ namespace Zindan.Editor
             registry.crestMage = crestMage;
             registry.crestScout = crestScout;
             registry.crestAlchemist = crestAlchemist;
+            registry.crestBard = crestBard;
+            registry.crestRogue = crestRogue;
 
             EditorUtility.SetDirty(registry);
             AssetDatabase.SaveAssets();
@@ -571,7 +575,12 @@ namespace Zindan.Editor
             Color obsidian = Hex("#161210");
             Color brass = Hex("#D4A853");
             Color brassDark = Hex("#5D441E");
-            Color iconAccent = kind == 0 ? Hex("#C8413E") : kind == 1 ? Hex("#5CA8E6") : kind == 2 ? Hex("#B9B08A") : Hex("#84CC16");
+            Color iconAccent = kind == 0 ? Hex("#C8413E")
+                : kind == 1 ? Hex("#5CA8E6")
+                : kind == 2 ? Hex("#B9B08A")
+                : kind == 3 ? Hex("#84CC16")
+                : kind == 4 ? Hex("#E0A84C")
+                : Hex("#9B6BFF");
 
             float c = (sz - 1) * 0.5f;
             for (int y = 0; y < sz; y++)
@@ -600,8 +609,12 @@ namespace Zindan.Editor
                             drawIcon = (Mathf.Abs(dx) * 3.0f + Mathf.Abs(dy) * 0.85f) < 0.72f || (Mathf.Abs(dy) * 3.0f + Mathf.Abs(dx) * 0.85f) < 0.72f;
                         else if (kind == 2) // Scout: diagonal arrow
                             drawIcon = Mathf.Abs(dx - dy) < 0.07f && r < 0.50f || (dx > 0.15f && dy > 0.15f && (Mathf.Abs(dx - 0.38f) < 0.07f || Mathf.Abs(dy - 0.38f) < 0.07f) && r < 0.58f);
-                        else // Alchemist: flask silhouette
+                        else if (kind == 3) // Alchemist: flask silhouette
                             drawIcon = (Vector2.Distance(new Vector2(dx, dy + 0.18f), Vector2.zero) < 0.30f) || (Mathf.Abs(dx) < 0.11f && dy >= 0.05f && dy < 0.44f);
+                        else if (kind == 4) // Bard: lyre / crescent strings
+                            drawIcon = (Mathf.Abs(r - 0.36f) < 0.08f && dy > -0.35f) || (Mathf.Abs(dx) < 0.04f && dy > -0.20f && dy < 0.35f) || (Mathf.Abs(dx - 0.14f) < 0.035f && dy > -0.15f && dy < 0.32f) || (Mathf.Abs(dx + 0.14f) < 0.035f && dy > -0.15f && dy < 0.32f);
+                        else // Rogue: crossed twin daggers
+                            drawIcon = (Mathf.Abs(dx - dy) < 0.065f && r < 0.48f) || (Mathf.Abs(dx + dy) < 0.065f && r < 0.48f);
 
                         if (drawIcon) col = Color.Lerp(iconAccent, brass, 0.35f);
                     }

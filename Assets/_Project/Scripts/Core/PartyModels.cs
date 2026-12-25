@@ -14,10 +14,22 @@ namespace Zindan.Core
 
     public enum HeroRole
     {
-        Warrior,   // Kael
-        Mage,      // Mira
-        Scout,     // Doran
-        Alchemist  // Vex
+        Warrior = 0,   // Kael / Savaşçı
+        Mage = 1,      // Mira / Büyücü
+        Scout = 2,     // Doran / Gözcü
+        Alchemist = 3, // Vex / Simyacı
+        Bard = 4,      // Ozan
+        Rogue = 5      // Gölge Hırsızı
+    }
+
+    public enum CharacterClassType
+    {
+        Warrior = 0,
+        Mage = 1,
+        Scout = 2,
+        Alchemist = 3,
+        Bard = 4,
+        Rogue = 5
     }
 
     public enum CombatStance
@@ -74,6 +86,9 @@ namespace Zindan.Core
         [JsonProperty("name")] public string Name { get; set; } = string.Empty;
         [JsonProperty("title")] public string Title { get; set; } = string.Empty;
         [JsonProperty("role")] public HeroRole Role { get; set; }
+        [JsonIgnore] public CharacterClassType ClassType { get => (CharacterClassType)Role; set => Role = (HeroRole)value; }
+        [JsonProperty("portraitId")] public string PortraitId { get; set; } = string.Empty;
+        [JsonProperty("playerLabel")] public string PlayerLabel { get; set; } = string.Empty;
         [JsonProperty("hp")] public int Hp { get; set; } = 24;
         [JsonProperty("maxHp")] public int MaxHp { get; set; } = 24;
         [JsonProperty("baseModifier")] public int BaseModifier { get; set; } = 1;
@@ -165,6 +180,7 @@ namespace Zindan.Core
         [JsonProperty("stats")] public PartyStats Stats { get; set; } = new PartyStats();
         [JsonProperty("eventLog")] public List<string> EventLog { get; set; } = new List<string>();
         [JsonProperty("campaignMode")] public bool CampaignMode { get; set; }
+        [JsonProperty("isCustomParty")] public bool IsCustomParty { get; set; }
         [JsonProperty("currentChapter")] public int CurrentChapter { get; set; } = 1;
         [JsonProperty("worldClock")] public ClockState WorldClock { get; set; } = new ClockState
         {

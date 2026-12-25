@@ -426,6 +426,27 @@ namespace Zindan.Core.Combat
 
             bool isRuneOrSeal = actionType == BossPlayerActionType.SolveRune || actionType == BossPlayerActionType.BindSeal;
             int runeBonus = isRuneOrSeal ? CampaignConsequenceEngine.GetMiraRuneEchoBonus(state, true, events) : 0;
+            int roleSynergyBonus = 0;
+            if (actionType == BossPlayerActionType.ExposeBetrayal && actor.Role == HeroRole.Bard)
+            {
+                roleSynergyBonus += 2;
+                events?.Add("BARD_DIPLOMACY_BONUS:2");
+                if (actor.Scars != null && actor.Scars.Contains("scar_hoarse_echo"))
+                {
+                    roleSynergyBonus += 3;
+                    events?.Add("SCAR_SYNERGY_BONUS:scar_hoarse_echo:3");
+                }
+            }
+            else if (actionType == BossPlayerActionType.SetTrap && actor.Role == HeroRole.Rogue)
+            {
+                roleSynergyBonus += 2;
+                events?.Add("ROGUE_INFILTRATION_BONUS:2");
+                if (actor.Scars != null && actor.Scars.Contains("scar_shadow_wound"))
+                {
+                    roleSynergyBonus += 3;
+                    events?.Add("SCAR_SYNERGY_BONUS:scar_shadow_wound:3");
+                }
+            }
             int campBonus = state.CampTacticalBonus;
             state.CampTacticalBonus = 0;
             int allyBonus = boss.RoundNumber == 1 ? boss.AllyBonusFirstRound : 0;
@@ -434,7 +455,7 @@ namespace Zindan.Core.Combat
                 actor,
                 actionType == BossPlayerActionType.SetTrap,
                 state.PartyInfoBonus,
-                runeBonus + campBonus + allyBonus);
+                runeBonus + roleSynergyBonus + campBonus + allyBonus);
 
             int baseDc = Math.Max(11, boss.CurrentPhase.ArmorDc + boss.ArmorDcOffset);
             int fullThreshold = D20Engine.ComputeEffectiveFullThreshold(baseDc, actor.Stance);
@@ -961,16 +982,17 @@ namespace Zindan.Core.Combat
             List<string> events,
             bool avoidDoranIfParanoid)
         {
+            int scaledCount = count + DifficultyScaler.GetCounterTargetBonus(state.Members.Count);
             var pool = state.Characters
                 .Where(c => !c.IsDowned && !c.IsPermanentlyOut)
-                .Where(c => !(avoidDoranIfParanoid && c.Id == "doran"))
+                .Where(c => !(avoidDoranIfParanoid && c.Role == HeroRole.Scout))
                 .SelectMany(c => c.ForesightDice
                     .Where(d => !d.Used && d.Status == ForesightDieStatus.Normal)
                     .Select(d => (Owner: c, Die: d)))
                 .OrderByDescending(x => x.Die.Value)
                 .ToList();
 
-            for (int i = 0; i < count && pool.Count > 0; i++)
+            for (int i = 0; i < scaledCount && pool.Count > 0; i++)
             {
                 int idx = status == ForesightDieStatus.Locked ? 0 : rng.NextInt(0, pool.Count);
                 var pick = pool[idx];
@@ -996,9 +1018,10 @@ namespace Zindan.Core.Combat
 
         private static bool HasAvailableAssistAlly(PartyState state, string actorId)
         {
+            bool isSolo = state.Characters.Count == 1;
             foreach (var c in state.Characters)
             {
-                if (c.Id == actorId || c.IsDowned || c.IsPermanentlyOut) continue;
+                if ((!isSolo && c.Id == actorId) || c.IsDowned || c.IsPermanentlyOut) continue;
                 foreach (var d in c.ForesightDice)
                 {
                     if (!d.Used && d.Status != ForesightDieStatus.Locked) return true;

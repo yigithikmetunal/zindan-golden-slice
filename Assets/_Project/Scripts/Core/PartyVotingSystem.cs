@@ -68,11 +68,13 @@ namespace Zindan.Core
             var repA = state.GetCharacter(sideA.Voters[0]);
             var repB = state.GetCharacter(sideB.Voters[0]);
 
+            int bardModA = (repA != null && repA.Role == HeroRole.Bard) ? 2 : 0;
+            int bardModB = (repB != null && repB.Role == HeroRole.Bard) ? 2 : 0;
             int rollA = 0, rollB = 0;
             for (int attempt = 0; attempt < 10; attempt++)
             {
-                rollA = rng.RollDie(20) + (repA?.BaseModifier ?? 0);
-                rollB = rng.RollDie(20) + (repB?.BaseModifier ?? 0);
+                rollA = rng.RollDie(20) + (repA?.BaseModifier ?? 0) + bardModA;
+                rollB = rng.RollDie(20) + (repB?.BaseModifier ?? 0) + bardModB;
                 if (rollA != rollB) break;
             }
 

@@ -307,11 +307,12 @@ namespace Zindan.Core
         /// <summary>Doran — Paranoya: automatic forewarning (+1 FocusBonus) on ambush turns and lock avoidance.</summary>
         public static bool ApplyDoranParanoiaForewarning(PartyState state, List<string> events)
         {
-            var doran = state?.GetCharacter("doran");
-            if (doran == null || doran.IsDowned || doran.IsPermanentlyOut) return false;
-            if (doran.Scars != null && doran.Scars.Contains("scar_paranoia"))
+            var scout = state?.GetCharacter("doran")
+                        ?? state?.Characters?.FirstOrDefault(c => c.Role == HeroRole.Scout && !c.IsDowned && !c.IsPermanentlyOut);
+            if (scout == null || scout.IsDowned || scout.IsPermanentlyOut) return false;
+            if (scout.Scars != null && scout.Scars.Contains("scar_paranoia"))
             {
-                doran.FocusBonus += 1;
+                scout.FocusBonus += 1;
                 events?.Add("SCAR_SYNERGY_DORAN_FOREWARNING");
                 return true;
             }
@@ -322,8 +323,9 @@ namespace Zindan.Core
         public static int GetMiraRuneEchoBonus(PartyState state, bool isRuneOrSealAction, List<string> events)
         {
             if (!isRuneOrSealAction) return 0;
-            var mira = state?.GetCharacter("mira");
-            if (mira != null && mira.Scars != null && mira.Scars.Contains("scar_rune_echo"))
+            var mage = state?.GetCharacter("mira")
+                       ?? state?.Characters?.FirstOrDefault(c => c.Role == HeroRole.Mage && !c.IsPermanentlyOut);
+            if (mage != null && mage.Scars != null && mage.Scars.Contains("scar_rune_echo"))
             {
                 events?.Add("SCAR_SYNERGY_MIRA_RUNE_ECHO:3");
                 return 3;
@@ -334,16 +336,17 @@ namespace Zindan.Core
         /// <summary>Vex — Asit İzi: cleanses Vex's poisoned die for free and heals +2 HP during sulfur/toxic ash.</summary>
         public static bool ApplyVexAcidImmunityOnSulfurOrAsh(PartyState state, List<string> events)
         {
-            var vex = state?.GetCharacter("vex");
-            if (vex == null || vex.IsPermanentlyOut) return false;
-            if (vex.Scars == null || !vex.Scars.Contains("scar_acid_mark")) return false;
+            var alch = state?.GetCharacter("vex")
+                       ?? state?.Characters?.FirstOrDefault(c => c.Role == HeroRole.Alchemist && !c.IsPermanentlyOut);
+            if (alch == null || alch.IsPermanentlyOut) return false;
+            if (alch.Scars == null || !alch.Scars.Contains("scar_acid_mark")) return false;
 
-            foreach (var d in vex.ForesightDice)
+            foreach (var d in alch.ForesightDice)
             {
                 if (!d.Used && d.Status == ForesightDieStatus.Poisoned)
                     d.Status = ForesightDieStatus.Normal;
             }
-            vex.Hp = Math.Min(vex.MaxHp, vex.Hp + 2);
+            alch.Hp = Math.Min(alch.MaxHp, alch.Hp + 2);
             events?.Add("SCAR_SYNERGY_VEX_ACID_IMMUNITY:2");
             return true;
         }

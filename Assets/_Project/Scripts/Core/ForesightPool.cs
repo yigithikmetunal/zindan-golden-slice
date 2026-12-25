@@ -21,6 +21,8 @@ namespace Zindan.Core
     public static class ForesightPool
     {
         public const int DicePerCharacter = 2;
+        public const int SoloDicePerCharacter = 3;
+        public const int MaxRogueDiceCount = 4;
         public const int CycleTurns = 3;
         public const int StandardLockBreakHp = 3;
         public const int DoranLockBreakHp = 1;
@@ -28,6 +30,11 @@ namespace Zindan.Core
         public const int OverloadHpCost = 3;
 
         private static int ClampD6(int v) => Math.Max(1, Math.Min(6, v));
+
+        public static int GetDiceCountForMember(PartyState state)
+        {
+            return (state != null && state.Characters.Count == 1) ? SoloDicePerCharacter : DicePerCharacter;
+        }
 
         public static int GetTurnsUntilRefresh(int turnCounter)
         {
@@ -38,10 +45,11 @@ namespace Zindan.Core
         public static void RefreshAllCharacters(PartyState state, IRandomProvider rng)
         {
             if (state == null || rng == null) return;
+            int diceCount = GetDiceCountForMember(state);
             foreach (var c in state.Characters)
             {
                 c.ForesightDice.Clear();
-                for (int i = 0; i < DicePerCharacter; i++)
+                for (int i = 0; i < diceCount; i++)
                 {
                     int val = ClampD6(rng.RollDie(6));
                     c.ForesightDice.Add(new ForesightDie($"{c.Id}_t{state.TurnCounter}_d{i + 1}", val));
@@ -319,6 +327,84 @@ namespace Zindan.Core
             };
         }
 
+        /// <summary>Ozan (Bard): spends one usable Foresight die to pull the active Threat Clock back by -1.</summary>
+        public static ForesightActionResult BardSootheClock(
+            PartyState state, CharacterState bard, string dieId, List<string> events = null)
+        {
+            if (bard == null || bard.Role != HeroRole.Bard || bard.IsDowned || bard.IsPermanentlyOut)
+                return new ForesightActionResult { Success = false, Message = "Yalnızca ayaktaki Ozan tehdit saatini yatıştırabilir." };
+            if (state?.ThreatClock == null || state.ThreatClock.CurrentSegments <= 0)
+                return new ForesightActionResult { Success = false, Message = "Geri çekilecek aktif tehdit ilerlemesi yok." };
+
+            var spend = ConsumeDie(state, bard, dieId, events);
+            if (!spend.Success) return spend;
+
+            int prev = state.ThreatClock.CurrentSegments;
+            state.ThreatClock.CurrentSegments = Math.Max(0, prev - 1);
+            events?.Add("BARD_SOOTHED_CLOCK:1");
+            return new ForesightActionResult
+            {
+                Success = true,
+                EffectiveBonus = spend.EffectiveBonus,
+                HpCostOrDamage = spend.HpCostOrDamage,
+                Message = $"{bard.Name} bir ezgiyle gerilimi düşürdü: {state.ThreatClock.Name} {prev} → {state.ThreatClock.CurrentSegments}/{state.ThreatClock.TotalSegments}."
+            };
+        }
+
+        /// <summary>Gölge Hırsızı (Rogue): flips a usable Foresight die to (7 - value) within [1..6].</summary>
+        public static ForesightActionResult RogueFlipDie(
+            CharacterState rogue, string dieId, List<string> events = null)
+        {
+            if (rogue == null || rogue.Role != HeroRole.Rogue || rogue.IsDowned || rogue.IsPermanentlyOut)
+                return new ForesightActionResult { Success = false, Message = "Yalnızca ayaktaki Gölge Hırsızı zarı ters çevirebilir." };
+
+            var die = FindUsableDie(rogue, dieId);
+            if (die == null)
+                return new ForesightActionResult { Success = false, Message = "Ters çevrilecek kullanılabilir zar bulunamadı." };
+
+            int prev = die.Value;
+            die.Value = ClampD6(7 - prev);
+            events?.Add($"ROGUE_FLIPPED_DIE:{prev}->{die.Value}");
+            return new ForesightActionResult
+            {
+                Success = true,
+                Message = $"{rogue.Name} zarın yüzünü çevirdi: {prev} → {die.Value}."
+            };
+        }
+
+        /// <summary>Gölge Hırsızı (Rogue): splits a usable die (>= 2) into two smaller dice for self and Assist use.</summary>
+        public static ForesightActionResult RogueSplitDie(
+            CharacterState rogue, string dieId, List<string> events = null)
+        {
+            if (rogue == null || rogue.Role != HeroRole.Rogue || rogue.IsDowned || rogue.IsPermanentlyOut)
+                return new ForesightActionResult { Success = false, Message = "Yalnızca ayaktaki Gölge Hırsızı zarı bölebilir." };
+
+            var die = FindUsableDie(rogue, dieId);
+            if (die == null)
+                return new ForesightActionResult { Success = false, Message = "Bölünecek kullanılabilir zar bulunamadı." };
+            if (die.Value < 2)
+                return new ForesightActionResult { Success = false, Message = "1 değerindeki zar bölünemez." };
+            int activeCount = rogue.ForesightDice.Count(d => !d.Used);
+            if (activeCount >= MaxRogueDiceCount)
+                return new ForesightActionResult { Success = false, Message = $"Aynı anda en fazla {MaxRogueDiceCount} aktif zar taşınabilir." };
+
+            int orig = die.Value;
+            int first = orig / 2;
+            int second = orig - first;
+            die.Value = first;
+            var splitDie = new ForesightDie($"{die.Id}_s{rogue.ForesightDice.Count + 1}", second)
+            {
+                Status = die.Status
+            };
+            rogue.ForesightDice.Add(splitDie);
+            events?.Add($"ROGUE_SPLIT_DIE:{orig}->{first}+{second}");
+            return new ForesightActionResult
+            {
+                Success = true,
+                Message = $"{rogue.Name} {orig} zarını ikiye böldü: {first} ve {second}."
+            };
+        }
+
         // ======================== ENEMY COUNTER-MECHANICS ========================
 
         public static (string lockedOwnerId, string lockedDieId, string poisonedOwnerId, string poisonedDieId) ApplySpellhunterCounter(
@@ -345,14 +431,19 @@ namespace Zindan.Core
                 allNormal.RemoveAt(0);
             }
 
-            // Poison one remaining normal die (preferring another character if available)
-            if (allNormal.Count > 0)
+            // Poison one remaining normal die (+1 extra target when party size == 5)
+            int poisonTargets = 1 + Combat.DifficultyScaler.GetCounterTargetBonus(state.Characters.Count);
+            for (int p = 0; p < poisonTargets && allNormal.Count > 0; p++)
             {
                 int idx = rng.NextInt(0, allNormal.Count);
                 var victim = allNormal[idx];
                 victim.Die.Status = ForesightDieStatus.Poisoned;
-                poisonedOwner = victim.Owner.Id;
-                poisonedDie = victim.Die.Id;
+                if (string.IsNullOrEmpty(poisonedOwner))
+                {
+                    poisonedOwner = victim.Owner.Id;
+                    poisonedDie = victim.Die.Id;
+                }
+                allNormal.RemoveAt(idx);
             }
 
             return (lockedOwner, lockedDie, poisonedOwner, poisonedDie);
@@ -369,8 +460,13 @@ namespace Zindan.Core
             var pending = state.PendingRoll;
             if (pending == null || !pending.AssistWindowOpen || pending.Resolved)
                 return new ForesightActionResult { Success = false, Message = "Şu an açık bir Assist penceresi yok." };
-            if (helper == null || helper.Id == pending.ActorId)
+
+            bool isSoloClutch = state.Characters.Count == 1;
+            if (helper == null || (!isSoloClutch && helper.Id == pending.ActorId))
                 return new ForesightActionResult { Success = false, Message = "Yardım başka bir takım arkadaşından gelmelidir." };
+
+            if (state.Characters.Count >= 5 && pending.Contributions.Count >= 1)
+                return new ForesightActionResult { Success = false, Message = "5 kişilik partide zar başına en fazla 1 dış Assist yapılabilir." };
 
             var previousTier = pending.CurrentTier;
             var consume = ConsumeDie(state, helper, dieId, events);
@@ -388,18 +484,24 @@ namespace Zindan.Core
             pending.Contributions.Add(contrib);
             state.Stats.Assists.Add(contrib);
 
+            if (isSoloClutch && helper.Id == pending.ActorId)
+                events?.Add("SELF_CLUTCH_ASSIST_APPLIED");
             events?.Add($"ASSIST_APPLIED:{helper.Id}:{pending.ActorId}:{consume.EffectiveBonus}");
             if (pending.CurrentTier == D20OutcomeTier.Full && previousTier != D20OutcomeTier.Full)
             {
                 events?.Add("ASSIST_UPGRADED_TO_FULL");
             }
 
+            string msg = (isSoloClutch && helper.Id == pending.ActorId)
+                ? $"{helper.Name} son şans olarak kendi +{consume.EffectiveBonus} Öngörü Zarını yaktı! Yeni toplam: {pending.Total} ({pending.CurrentTier})."
+                : $"{helper.Name} +{consume.EffectiveBonus} Öngörü Zarıyla yardım etti! Yeni toplam: {pending.Total} ({pending.CurrentTier}).";
+
             return new ForesightActionResult
             {
                 Success = true,
                 EffectiveBonus = consume.EffectiveBonus,
                 HpCostOrDamage = consume.HpCostOrDamage,
-                Message = $"{helper.Name} +{consume.EffectiveBonus} Öngörü Zarıyla yardım etti! Yeni toplam: {pending.Total} ({pending.CurrentTier})."
+                Message = msg
             };
         }
     }

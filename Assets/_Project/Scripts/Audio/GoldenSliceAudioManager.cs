@@ -204,6 +204,12 @@ namespace Zindan.Audio
                 case "vex":
                     clip = alchemistFlaskClip;
                     break;
+                case "bard":
+                    clip = assistChimeClip;
+                    break;
+                case "rogue":
+                    clip = scoutArrowClip;
+                    break;
                 default:
                     clip = warriorSlashClip;
                     break;

@@ -123,6 +123,18 @@ namespace Zindan.Core
                     AppendLog(state, res.Message);
                     return res;
 
+                case CreateCustomPartyCommand cmd:
+                    return HandleCreateCustomParty(state, cmd, rng, res);
+
+                case BardSootheClockCommand cmd:
+                    return WrapForesight(state, ForesightPool.BardSootheClock(state, state.GetCharacter(cmd.ActorId), cmd.DieId, res.Events), res);
+
+                case RogueFlipDieCommand cmd:
+                    return WrapForesight(state, ForesightPool.RogueFlipDie(state.GetCharacter(cmd.ActorId), cmd.DieId, res.Events), res);
+
+                case RogueSplitDieCommand cmd:
+                    return WrapForesight(state, ForesightPool.RogueSplitDie(state.GetCharacter(cmd.ActorId), cmd.DieId, res.Events), res);
+
                 case CastVoteCommand cmd:
                     res.Success = PartyVotingSystem.CastVote(state, cmd.ActorId, cmd.OptionId);
                     res.Message = res.Success ? $"{cmd.ActorId} oyunu verdi: {cmd.OptionId}." : "Oy kaydedilemedi.";
@@ -213,6 +225,106 @@ namespace Zindan.Core
             return res;
         }
 
+        private static CommandExecutionResult HandleCreateCustomParty(
+            PartyState state, CreateCustomPartyCommand cmd, IRandomProvider rng, CommandExecutionResult res)
+        {
+            if (cmd.Drafts == null || cmd.Drafts.Count < ClassDefinitionCatalog.MinPartySize || cmd.Drafts.Count > ClassDefinitionCatalog.MaxPartySize)
+            {
+                res.Success = false;
+                res.Message = "Parti üye sayısı 1 ile 5 arasında olmalıdır.";
+                return res;
+            }
+
+            state.PlayMode = cmd.PlayMode;
+            state.CampaignMode = cmd.CampaignMode;
+            state.IsCustomParty = true;
+            state.CurrentChapter = 1;
+            state.CurrentSceneId = "act1_spotlight";
+            state.CurrentRegionId = "tavern";
+            state.ActiveCharacterIndex = 0;
+            state.TurnCounter = 1;
+            state.EndingId = string.Empty;
+            state.PartyInfoBonus = 0;
+            state.CampTacticalBonus = 0;
+            state.ActiveCamp = null;
+            state.ActiveBoss = null;
+            state.PendingRoll = null;
+            state.Votes.Clear();
+            state.Flags.Clear();
+            state.Clues.Clear();
+            state.EventLog.Clear();
+            state.Stats = new PartyStats();
+            state.ThreatClock = new ClockState
+            {
+                Id = ClockManager.SuspicionRaidClockId,
+                Name = "Şüphe ve Baskın",
+                TotalSegments = 4,
+                CurrentSegments = 0,
+                OnCompleteEventId = ClockManager.TavernRaidEventId
+            };
+            state.WorldClock = new ClockState
+            {
+                Id = CampaignConsequenceEngine.WorldClockId,
+                Name = "Ejderha'nın Uyanışı",
+                TotalSegments = 8,
+                CurrentSegments = 0,
+                OnCompleteEventId = CampaignConsequenceEngine.AgeOfAshEventId
+            };
+
+            state.Characters.Clear();
+            var usedNames = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            bool isSoloSingle = cmd.Drafts.Count == 1;
+
+            for (int i = 0; i < cmd.Drafts.Count; i++)
+            {
+                var draft = cmd.Drafts[i] ?? new CharacterDraft();
+                var def = ClassDefinitionCatalog.Get(draft.ClassType);
+                string rawName = string.IsNullOrWhiteSpace(draft.Name)
+                    ? ClassDefinitionCatalog.GetDefaultName(draft.ClassType, i)
+                    : draft.Name.Trim();
+
+                string finalName = rawName;
+                if (usedNames.TryGetValue(rawName, out int count))
+                {
+                    count++;
+                    usedNames[rawName] = count;
+                    finalName = $"{rawName} {count}";
+                }
+                else
+                {
+                    usedNames[rawName] = 1;
+                }
+
+                int hp = def.BaseHp + (isSoloSingle ? ClassDefinitionCatalog.SoloBonusHp : 0);
+                string portraitId = !string.IsNullOrWhiteSpace(draft.PortraitId)
+                    ? draft.PortraitId.Trim()
+                    : ClassDefinitionCatalog.GetDefaultPortraitId(draft.ClassType, i);
+                string playerLabel = !string.IsNullOrWhiteSpace(draft.PlayerLabel)
+                    ? draft.PlayerLabel.Trim()
+                    : cmd.PlayMode == GamePlayMode.Hotseat ? $"Oyuncu {i + 1}" : "Solo";
+
+                state.Characters.Add(new CharacterState
+                {
+                    Id = $"hero_{i + 1}_{def.ClassType.ToString().ToLowerInvariant()}",
+                    Name = finalName,
+                    Title = def.DisplayName,
+                    Role = def.Role,
+                    PortraitId = portraitId,
+                    PlayerLabel = playerLabel,
+                    Hp = hp,
+                    MaxHp = hp,
+                    BaseModifier = def.BaseModifier
+                });
+            }
+
+            ForesightPool.RefreshAllCharacters(state, rng);
+            res.Success = true;
+            res.Events.Add($"CUSTOM_PARTY_CREATED:{state.Characters.Count}");
+            res.Message = $"{state.Characters.Count} kişilik özel parti hazırlandı: {string.Join(", ", state.Characters.ConvertAll(c => c.Name))}.";
+            AppendLog(state, res.Message);
+            return res;
+        }
+
         private static CommandExecutionResult HandleExecuteD20Check(
             PartyState state,
             ExecuteD20CheckCommand cmd,
@@ -220,15 +332,14 @@ namespace Zindan.Core
             GoldenSliceScenarioData scenario,
             CommandExecutionResult res)
         {
-            var actor = state.GetCharacter(cmd.ActorId) ?? state.ActiveCharacter;
+            var scene = scenario?.GetScene(state.CurrentSceneId);
+            var choice = scene?.GetChoice(cmd.ChoiceId);
+            var actor = PartyRoleResolver.ResolveActorForChoice(state, choice, cmd.ActorId, out bool exactRoleMatch);
             if (actor == null || actor.IsPermanentlyOut)
             {
                 res.Message = "Aktif karakter hamle yapamaz.";
                 return res;
             }
-
-            var scene = scenario?.GetScene(state.CurrentSceneId);
-            var choice = scene?.GetChoice(cmd.ChoiceId);
 
             // Narrative auto-advance (DC 0, e.g., transition bridge or final escape)
             if (choice != null && choice.Dc <= 0)
@@ -238,8 +349,8 @@ namespace Zindan.Core
                 if (choice.WorldClockDelta != 0)
                     CampaignConsequenceEngine.AdvanceWorldClock(state, choice.WorldClockDelta, res.Events, scenario);
                 res.Success = true;
-                res.Message = choice.SuccessLog;
-                AppendLog(state, choice.SuccessLog);
+                res.Message = PartyRoleResolver.FormatTextForParty(state, choice.SuccessLog, actor);
+                AppendLog(state, res.Message);
 
                 bool campaignActive = state.CampaignMode || (scenario != null && scenario.IsFullCampaign);
                 if (campaignActive && !string.IsNullOrEmpty(choice.StartBossId))
@@ -287,13 +398,14 @@ namespace Zindan.Core
                     res.Events.Add($"SCAR_SYNERGY_BONUS:{choice.BonusScarId}:{scarBonus}");
                 }
             }
+            int roleSpecialBonus = PartyRoleResolver.GetBardOrRogueChoiceBonus(state, actor, choice, res.Events);
             int campBonus = state.CampTacticalBonus;
             state.CampTacticalBonus = 0;
             int modifier = D20Engine.GetCharacterCheckModifier(
                 actor,
                 choice != null && choice.IsScoutOrLieCheck,
                 state.PartyInfoBonus,
-                flagBonus + scarBonus + campBonus);
+                flagBonus + scarBonus + roleSpecialBonus + campBonus);
 
             int baseDc = choice != null ? choice.Dc : D20Engine.StandardFullThreshold;
             int fullThreshold = D20Engine.ComputeEffectiveFullThreshold(baseDc, actor.Stance);
@@ -307,7 +419,7 @@ namespace Zindan.Core
                 RollId = $"roll_t{state.TurnCounter}_{actor.Id}",
                 ActorId = actor.Id,
                 ChoiceId = cmd.ChoiceId ?? string.Empty,
-                Label = choice != null ? choice.Label : "Kritik Zar",
+                Label = choice != null ? PartyRoleResolver.FormatTextForParty(state, choice.Label, actor) : "Kritik Zar",
                 RawRoll = rawRoll,
                 BaseModifier = modifier,
                 SelfForesightBonus = selfBonus,
@@ -320,6 +432,10 @@ namespace Zindan.Core
             };
 
             state.PendingRoll = pending;
+            if (state.IsCustomParty && !exactRoleMatch)
+            {
+                res.Events.Add($"FALLBACK_ROLE_ATTEMPT:{actor.Id}");
+            }
 
             bool needsRescue = pending.CurrentTier != D20OutcomeTier.Full;
             bool hasStandingHelper = HasAvailableAssistAlly(state, actor.Id);
@@ -373,6 +489,13 @@ namespace Zindan.Core
             bool campaignActive = state.CampaignMode || (scenario != null && scenario.IsFullCampaign);
             int prevClockTriggered = state.ThreatClock != null ? state.ThreatClock.TriggeredCount : 0;
 
+            bool exactRoleMatch = true;
+            if (state.IsCustomParty && choice != null)
+            {
+                PartyRoleResolver.ResolveActorForChoice(state, choice, actor?.Id, out exactRoleMatch);
+            }
+            bool allowFreeBonus = !state.IsCustomParty || exactRoleMatch;
+
             if (tier == D20OutcomeTier.Full)
             {
                 res.Events.Add("ROLL_FULL_SUCCESS");
@@ -380,12 +503,14 @@ namespace Zindan.Core
                 {
                     if (!string.IsNullOrEmpty(choice.GrantFlag))
                         CampaignConsequenceEngine.GrantFlagOrClue(state, choice.GrantFlag);
-                    if (choice.GrantPartyBonus > 0)
+                    if (allowFreeBonus && choice.GrantPartyBonus > 0)
                         state.PartyInfoBonus += choice.GrantPartyBonus;
                     if (choice.WorldClockDelta != 0)
                         CampaignConsequenceEngine.AdvanceWorldClock(state, choice.WorldClockDelta, res.Events, scenario);
                     ApplyChoiceSupportEffects(state, choice, res.Events);
-                    res.Message = !string.IsNullOrEmpty(choice.SuccessLog) ? choice.SuccessLog : $"Tam Başarı ({pending.Total})!";
+                    res.Message = !string.IsNullOrEmpty(choice.SuccessLog)
+                        ? PartyRoleResolver.FormatTextForParty(state, choice.SuccessLog, actor)
+                        : $"Tam Başarı ({pending.Total})!";
                 }
                 else
                 {
@@ -399,7 +524,7 @@ namespace Zindan.Core
                 {
                     if (!string.IsNullOrEmpty(choice.GrantFlag))
                         CampaignConsequenceEngine.GrantFlagOrClue(state, choice.GrantFlag);
-                    if (choice.GrantPartyBonus > 0)
+                    if (allowFreeBonus && choice.GrantPartyBonus > 0)
                         state.PartyInfoBonus += choice.GrantPartyBonus;
                     ApplyChoiceSupportEffects(state, choice, res.Events);
                 }
@@ -424,7 +549,7 @@ namespace Zindan.Core
                 int finalDmg = D20Engine.CalculateIncomingDamage(baseFailDmg, pending.Stance, D20OutcomeTier.Fail);
                 res.DamageResult = ScarManager.ApplyDamage(state, actor, finalDmg, res.Events);
                 res.Message = choice != null && !string.IsNullOrEmpty(choice.FailLog)
-                    ? choice.FailLog
+                    ? PartyRoleResolver.FormatTextForParty(state, choice.FailLog, actor)
                     : $"Başarısızlık ({pending.Total})! Tehdit +2 ve {finalDmg} hasar!";
             }
 
@@ -591,9 +716,10 @@ namespace Zindan.Core
 
         private static bool HasAvailableAssistAlly(PartyState state, string actorId)
         {
+            bool isSolo = state.Characters.Count == 1;
             foreach (var c in state.Characters)
             {
-                if (c.Id == actorId || c.IsDowned || c.IsPermanentlyOut) continue;
+                if ((!isSolo && c.Id == actorId) || c.IsDowned || c.IsPermanentlyOut) continue;
                 foreach (var d in c.ForesightDice)
                 {
                     if (!d.Used && d.Status != ForesightDieStatus.Locked) return true;

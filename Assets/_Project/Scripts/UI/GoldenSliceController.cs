@@ -79,7 +79,40 @@ namespace Zindan.UI
 
         private void Start()
         {
-            StartNewSlice(GamePlayMode.Solo);
+            var session = CampaignSessionManager.Instance;
+            if (session != null && session.ActivePartyState != null && session.ActivePartyState.Characters.Count > 0)
+            {
+                StartWithCustomParty(session.ActivePartyState);
+            }
+            else
+            {
+                StartNewSlice(GamePlayMode.Solo);
+            }
+        }
+
+        public void StartWithCustomParty(PartyState customState)
+        {
+            if (_scenario == null) LoadScenario();
+            if (_scenario == null || customState == null) return;
+
+            _state = customState;
+            if (string.IsNullOrEmpty(_state.CurrentSceneId))
+                _state.CurrentSceneId = _scenario.StartSceneId;
+            _selectedActorId = _state.Characters[0].Id;
+            _selectedSelfDieId = string.Empty;
+            _hotseatVoterIndex = 0;
+            _lastAppliedRegion = string.IsNullOrEmpty(_state.CurrentRegionId) ? "tavern" : _state.CurrentRegionId;
+
+            regionController?.SetRegionImmediate(_lastAppliedRegion);
+            regionController?.ApplyWorldClockAtmosphere((int)CampaignConsequenceEngine.GetWorldClockStage(_state));
+            juiceController?.SetWorldClockCrimsonTint((int)CampaignConsequenceEngine.GetWorldClockStage(_state));
+            summaryUI?.Hide();
+            campaignChronicleUI?.Hide();
+            campInterludeUI?.Hide();
+            bossHudUI?.Hide();
+            assistWindowUI?.Hide();
+            juiceController?.SetClutchFocus(false);
+            RefreshAll();
         }
 
         private void Update()
@@ -225,15 +258,29 @@ namespace Zindan.UI
                 };
                 partyStripUI.OnUnlockDieRequested += (heroId, dieId) => RunCommand(new UnlockDieCommand { ActorId = heroId, DieId = dieId });
                 partyStripUI.OnVexCleanseRequested += (targetId, dieId) => RunCommand(new VexCleanseDieCommand { ActorId = "vex", TargetCharacterId = targetId, DieId = dieId });
-                partyStripUI.OnKaelBoostRequested += dieId => RunCommand(new KaelBoostDieCommand { ActorId = "kael", DieId = dieId, Boost = 1 });
+                partyStripUI.OnKaelBoostRequested += dieId =>
+                {
+                    var warrior = _state.Characters.Find(h => h.Role == HeroRole.Warrior && !h.IsDowned && !h.IsPermanentlyOut);
+                    if (warrior != null) RunCommand(new KaelBoostDieCommand { ActorId = warrior.Id, DieId = dieId, Boost = 1 });
+                };
                 partyStripUI.OnMiraMergeRequested += () =>
                 {
-                    var mira = _state.GetCharacter("mira");
-                    var usable = mira?.ForesightDice.FindAll(d => !d.Used && d.Status != ForesightDieStatus.Locked);
-                    if (usable != null && usable.Count >= 2)
-                        RunCommand(new MiraMergeDiceCommand { ActorId = "mira", FirstDieId = usable[0].Id, SecondDieId = usable[1].Id });
+                    var mage = _state.Characters.Find(h => h.Role == HeroRole.Mage && !h.IsDowned && !h.IsPermanentlyOut);
+                    var usable = mage?.ForesightDice.FindAll(d => !d.Used && d.Status != ForesightDieStatus.Locked);
+                    if (mage != null && usable != null && usable.Count >= 2)
+                        RunCommand(new MiraMergeDiceCommand { ActorId = mage.Id, FirstDieId = usable[0].Id, SecondDieId = usable[1].Id });
                 };
-                partyStripUI.OnVexReviveRequested += targetId => RunCommand(new VexReviveAllyCommand { ActorId = "vex", TargetCharacterId = targetId });
+                partyStripUI.OnVexReviveRequested += targetId =>
+                {
+                    var alch = _state.Characters.Find(h => h.Role == HeroRole.Alchemist && !h.IsDowned && !h.IsPermanentlyOut);
+                    if (alch != null) RunCommand(new VexReviveAllyCommand { ActorId = alch.Id, TargetCharacterId = targetId });
+                };
+                partyStripUI.OnBardSootheRequested += (bardId, dieId) =>
+                    RunCommand(new BardSootheClockCommand { ActorId = bardId, DieId = dieId });
+                partyStripUI.OnRogueFlipRequested += (rogueId, dieId) =>
+                    RunCommand(new RogueFlipDieCommand { ActorId = rogueId, DieId = dieId });
+                partyStripUI.OnRogueSplitRequested += (rogueId, dieId) =>
+                    RunCommand(new RogueSplitDieCommand { ActorId = rogueId, DieId = dieId });
             }
 
             if (assistWindowUI != null)
@@ -304,6 +351,8 @@ namespace Zindan.UI
                 case HeroRole.Mage: return "mage";
                 case HeroRole.Scout: return "scout";
                 case HeroRole.Alchemist: return "alchemist";
+                case HeroRole.Bard: return "bard";
+                case HeroRole.Rogue: return "rogue";
                 default: return "warrior";
             }
         }
@@ -507,17 +556,20 @@ namespace Zindan.UI
 
         private void HandleVoteClick(GoldenSliceChoiceData choice)
         {
-            var voter = _state.Characters[Mathf.Clamp(_hotseatVoterIndex, 0, _state.Characters.Count - 1)];
+            var standing = _state.Characters.FindAll(c => !c.IsPermanentlyOut);
+            if (standing.Count == 0) standing = _state.Characters;
+
+            var voter = standing[Mathf.Clamp(_hotseatVoterIndex, 0, standing.Count - 1)];
             RunCommand(new CastVoteCommand { ActorId = voter.Id, OptionId = choice.Id });
             _hotseatVoterIndex++;
-            if (_hotseatVoterIndex >= _state.Characters.Count)
+            if (standing.Count == 1 || _hotseatVoterIndex >= standing.Count)
             {
                 _hotseatVoterIndex = 0;
                 RunCommand(new ResolveVoteCommand());
             }
             else
             {
-                _selectedActorId = _state.Characters[_hotseatVoterIndex].Id;
+                _selectedActorId = standing[_hotseatVoterIndex].Id;
                 RefreshAll();
             }
         }
@@ -636,12 +688,22 @@ namespace Zindan.UI
             if (sceneTitleText != null)
                 sceneTitleText.text = scene.Title;
 
-            string votePrompt = scene.SceneType == "GroupVote"
-                ? $"\n\n<color=#6E1419>◈ OYLAMA SIRASI: {_state.Characters[Mathf.Clamp(_hotseatVoterIndex, 0, _state.Characters.Count - 1)].Name} ({_state.Votes.Count}/4 oy verildi)</color>"
-                : string.Empty;
+            string votePrompt = string.Empty;
+            if (scene.SceneType == "GroupVote")
+            {
+                var standing = _state.Characters.FindAll(c => !c.IsPermanentlyOut);
+                if (standing.Count == 0) standing = _state.Characters;
+                var curVoter = standing[Mathf.Clamp(_hotseatVoterIndex, 0, standing.Count - 1)];
+                string pTag = !string.IsNullOrEmpty(curVoter.PlayerLabel) && curVoter.PlayerLabel != "Solo" ? $" ({curVoter.PlayerLabel})" : string.Empty;
+                votePrompt = standing.Count == 1
+                    ? $"\n\n<color=#6E1419>◈ KARAR: {curVoter.Name}{pTag} tek oyla seçimi onaylar.</color>"
+                    : $"\n\n<color=#6E1419>◈ OYLAMA SIRASI: {curVoter.Name}{pTag} ({_state.Votes.Count}/{standing.Count} oy verildi)</color>";
+            }
 
+            string atmoFormatted = PartyRoleResolver.FormatTextForParty(_state, scene.Atmosphere);
+            string dilFormatted = PartyRoleResolver.FormatTextForParty(_state, scene.Dilemma);
             if (narrativeBodyText != null)
-                narrativeBodyText.text = $"{scene.Atmosphere}\n\n<color=#110B07><b><i>{scene.Dilemma}</i></b></color>{votePrompt}";
+                narrativeBodyText.text = $"{atmoFormatted}\n\n<color=#110B07><b><i>{dilFormatted}</i></b></color>{votePrompt}";
 
             if (statusLogText != null)
             {
@@ -881,7 +943,7 @@ namespace Zindan.UI
             txt.alignment = TextAlignmentOptions.MidlineLeft;
             txt.textWrappingMode = TextWrappingModes.Normal;
             txt.richText = true;
-            txt.text = $"{choice.Label}\n<size=11.5><color=#3B2B1E>{choice.Description}</color></size>";
+            txt.text = $"{PartyRoleResolver.FormatTextForParty(_state, choice.Label)}\n<size=11.5><color=#3B2B1E>{PartyRoleResolver.FormatTextForParty(_state, choice.Description)}</color></size>";
             txt.raycastTarget = false;
             txt.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
 

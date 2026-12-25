@@ -810,7 +810,18 @@ namespace Zindan.Editor
             string scenePath = ScenesDir + "/GoldenSlice_KulGecesi.unity";
             EditorSceneManager.MarkSceneDirty(scene);
             bool saved = EditorSceneManager.SaveScene(scene, scenePath);
-            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(scenePath, true) };
+            if (File.Exists(PartySetupSceneBuilder.PartySetupScenePath))
+            {
+                EditorBuildSettings.scenes = new[]
+                {
+                    new EditorBuildSettingsScene(PartySetupSceneBuilder.PartySetupScenePath, true),
+                    new EditorBuildSettingsScene(scenePath, true)
+                };
+            }
+            else
+            {
+                EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(scenePath, true) };
+            }
             AssetDatabase.SaveAssets();
             Debug.Log($"[Zindan] Tabletop Grimoire UI & Golden Slice scene saved ({saved}) at {scenePath}!");
         }

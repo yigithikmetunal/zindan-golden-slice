@@ -32,6 +32,8 @@ namespace Zindan.UI
         public Sprite crestMage;
         public Sprite crestScout;
         public Sprite crestAlchemist;
+        public Sprite crestBard;
+        public Sprite crestRogue;
 
         public Sprite GetD6Face(int value)
         {
@@ -48,6 +50,8 @@ namespace Zindan.UI
                 case HeroRole.Mage: return crestMage;
                 case HeroRole.Scout: return crestScout;
                 case HeroRole.Alchemist: return crestAlchemist;
+                case HeroRole.Bard: return crestBard != null ? crestBard : crestMage;
+                case HeroRole.Rogue: return crestRogue != null ? crestRogue : crestScout;
                 default: return crestWarrior;
             }
         }

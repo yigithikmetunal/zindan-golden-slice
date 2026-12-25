@@ -13,12 +13,17 @@ namespace Zindan.Core.Combat
             int clamped = Math.Max(1, Math.Min(5, partyCount));
             switch (clamped)
             {
-                case 1: return 0.45f;
-                case 2: return 0.65f;
-                case 3: return 0.82f;
+                case 1: return 0.65f;
+                case 2: return 0.80f;
+                case 3: return 0.90f;
                 case 4: return 1.00f;
                 default: return 1.20f;
             }
+        }
+
+        public static int GetCounterTargetBonus(int partyCount)
+        {
+            return partyCount >= 5 ? 1 : 0;
         }
 
         public static float GetDamageMultiplier(int partyCount)

@@ -239,6 +239,11 @@ namespace Zindan.Core
             bool cassianDefeated = CampaignConsequenceEngine.HasFlag(state, CampaignConsequenceEngine.Ch4CassianDefeated);
             bool cityRevolt = CampaignConsequenceEngine.HasFlag(state, CampaignConsequenceEngine.Ch4CityRebellion);
 
+            if (state.IsCustomParty)
+            {
+                return BuildCustomPartyBanter(state, fromChapter, sorenBetrayed, vaelenAlly, brokkSecret, cassianDefeated, cityRevolt);
+            }
+
             if (fromChapter == 1 && sorenBetrayed)
             {
                 return new List<CampBanterLine>
@@ -291,6 +296,81 @@ namespace Zindan.Core
                 new CampBanterLine { CharacterId = "doran", SpeakerName = "Doran", Line = cityRevolt ? "Zümrüt Şehir'in meşaleleri sırtımızı kolluyor; ilk kez yalnız girmiyoruz." : "Bir dost daha arkadan vurdu. Külkanat'ın kapısında kimseyi sorgusuz bırakmayacağım." },
                 new CampBanterLine { CharacterId = "vex", SpeakerName = "Vex", Line = "Son panzehirler hazır. Bu gece ya külleri mühürleriz ya da küllerde kalırız." }
             };
+        }
+
+        private static List<CampBanterLine> BuildCustomPartyBanter(
+            PartyState state,
+            int fromChapter,
+            bool sorenBetrayed,
+            bool vaelenAlly,
+            bool brokkSecret,
+            bool cassianDefeated,
+            bool cityRevolt)
+        {
+            var lines = new List<CampBanterLine>();
+            foreach (var c in state.Characters)
+            {
+                if (c.IsPermanentlyOut) continue;
+                lines.Add(new CampBanterLine
+                {
+                    CharacterId = c.Id,
+                    SpeakerName = c.Name,
+                    Line = GetRoleBanterLine(c.Role, fromChapter, sorenBetrayed, vaelenAlly, brokkSecret, cassianDefeated, cityRevolt)
+                });
+            }
+            return lines;
+        }
+
+        private static string GetRoleBanterLine(
+            HeroRole role,
+            int fromChapter,
+            bool sorenBetrayed,
+            bool vaelenAlly,
+            bool brokkSecret,
+            bool cassianDefeated,
+            bool cityRevolt)
+        {
+            switch (role)
+            {
+                case HeroRole.Warrior:
+                    if (fromChapter == 1 && sorenBetrayed) return "Altın kesesi ağır geldi ama bir daha silahsız bir çırağı zincire vurmama izin vermeyeceğim.";
+                    if (fromChapter == 3 && brokkSecret) return "Ejderha çeliği avucumu ısıtıyor; Brokk'un sırrını taşıyorsak bu kılıç hakkını vermeli.";
+                    if (fromChapter >= 4 && cassianDefeated) return "Cassian'ın güneş broşu kırıldı; sıra o kanlı tacın gerçek sahibinde.";
+                    return "Kalkanları sıkı tutun. Kül fırtınasında ilk düşen olmamaya kararlıyım.";
+
+                case HeroRole.Mage:
+                    if (fromChapter == 1) return sorenBetrayed ? "Konsey mührünü kendi ellerimizle ateşin içine attık; rünler bunu unutmayacak." : "Parşömenin mühür çizgileri eski bir ihaneti fısıldıyor.";
+                    if (fromChapter == 2) return "Çatlak obeliskteki enerji doğal değil; aşağıdan biri zincire bilerek vurmuş.";
+                    if (fromChapter == 3) return brokkSecret ? "Kazma izlerini gizlemek büyüyü de kirletir." : "Kırık mühürün yankısı doğrudan Zümrüt Şehir'e uzanıyor.";
+                    return "Üç fraksiyon aynı zinciri gevşetmiş; Vaelgor'un karşısında hakikat kılıç kadar keskin olacak.";
+
+                case HeroRole.Scout:
+                    if (fromChapter == 1) return "Rüzgâr ters esiyor; Vaelen'in tazıları sabaha kalmaz kokumuzu alır.";
+                    if (fromChapter == 2) return vaelenAlly ? "Avcının gösterdiği geçit dar ama temiz; yine de tetikte olalım." : "Kükürt kokusu geliyor; gözünüzü tavan kirişlerinden ayırmayın.";
+                    if (fromChapter >= 4 && cityRevolt) return "Zümrüt Şehir'in meşaleleri sırtımızı kolluyor; ilk kez yalnız değiliz.";
+                    return "Ak pelerinli şövalyeler genelde en pahalı bıçakları taşır. Gölgeleri kontrol edin.";
+
+                case HeroRole.Alchemist:
+                    if (fromChapter == 1) return "Duyguyla panzehir yapılmaz; gümüş tozu dumanla bile iz bırakır.";
+                    if (fromChapter == 2) return "Şişelerim azalıyor. Demirçekiç'e inerken herkes nefes bezini hazır tutsun.";
+                    if (fromChapter == 3) return "Ciğerlerimdeki kükürt hâlâ geçmedi; sis umarım daha az zehirlidir.";
+                    return "Son panzehirler hazır. Bu gece ya külleri mühürleriz ya da küllerde kalırız.";
+
+                case HeroRole.Bard:
+                    if (fromChapter == 1) return sorenBetrayed ? "Bu gece için yazacağım türkü karanlık olacak; altın, sessizlikten daha ağır çınlar." : "Hanın küllerinden yeni bir efsane doğuyor; kelimelerimiz kılıçtan önce ulaşacak.";
+                    if (fromChapter == 2) return vaelenAlly ? "Büyü-Avcısının yüreğinde hâlâ bir çatlak vardı; doğru söz onu açtı." : "Ormanın fısıltıları bile bu şarkının kime yazıldığını soruyor.";
+                    if (fromChapter == 3) return "Cüce örsünün ritmi bir ağıt gibiydi; gerçeği saklamak da söylemek de bir şarkı ister.";
+                    return cityRevolt ? "Kule çanları şimdi bizim ezgimizle çalıyor; bu şehir artık bizimle yürür!" : "Külkanat'a karşı bile son sözü söyleyecek bir ses mutlaka kalır.";
+
+                case HeroRole.Rogue:
+                    if (fromChapter == 1) return sorenBetrayed ? "Hayatta kaldık, belge de cepte. Asıl soru: Alaric bizi kurtardı mı, yem mi yaptı?" : "Kilitli kapıları ve muhafızları geride bıraktık; ceplerimiz boş ama nefesimiz sağlam.";
+                    if (fromChapter == 2) return "Tuzaklar amatörceydi; asıl pusu aşağıda, karanlığın içinde bekliyor.";
+                    if (fromChapter == 3) return "Brokk'un sırrı pahalı bir koz; doğru anda masaya sürersek kapılar kendiliğinden açılır.";
+                    return "İhanet köprüsünde bıçakların yönünü çevirdik; sıradaki kilit Ejderha'nın kendisi.";
+
+                default:
+                    return "Ateşi alçak tutun; yol uzun, şafak hâlâ uzakta.";
+            }
         }
     }
 }
